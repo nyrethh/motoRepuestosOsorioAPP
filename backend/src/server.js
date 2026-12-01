@@ -1,0 +1,83 @@
+const path = require('path');
+const express = require('express');
+const config = require('./config/environment');
+const db = require('./database/db');
+const { manejadorErrores, rutaNoEncontrada } = require('./middleware/errores');
+const { verificarToken } = require('./middleware/auth');
+const { requerirAlgunPermiso } = require('./middleware/permisos');
+const authRoutes = require('./routes/AuthRoutes');
+const usuarioRoutes = require('./routes/UsuarioRoutes');
+const rolRoutes = require('./routes/RolRoutes');
+const ubicacionRoutes = require('./routes/UbicacionRoutes');
+const clienteRoutes = require('./routes/ClienteRoutes');
+const proveedorRoutes = require('./routes/ProveedorRoutes');
+const categoriaRoutes = require('./routes/CategoriaRoutes');
+const productoRoutes = require('./routes/ProductoRoutes');
+const varianteRoutes = require('./routes/VarianteRoutes');
+const compraRoutes = require('./routes/CompraRoutes');
+const rolController = require('./controller/rolController');
+
+const app = express();
+
+// Middlewares globales
+app.disable('x-powered-by');
+app.set('trust proxy', true);
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// Endpoint de salud para verificar servidor y conexión a PostgreSQL
+app.get('/api/health', async (req, res, next) => {
+  try {
+    const infoDb = await db.verificarConexion();
+    return res.json({
+      ok: true,
+      data: {
+        servicio: 'ERP Moto Repuestos Osorio',
+        entorno: config.nodeEnv,
+        hora_servidor: infoDb.hora_servidor
+      },
+      mensaje: 'Servidor operativo'
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Rutas API por módulo
+app.use('/api/auth', authRoutes);
+app.use('/api/usuarios', usuarioRoutes);
+app.use('/api/roles', rolRoutes);
+app.get('/api/permisos', verificarToken, requerirAlgunPermiso(['roles.ver', 'usuarios.ver']), rolController.listarPermisos);
+app.use('/api/ubicaciones', ubicacionRoutes);
+app.use('/api/clientes', clienteRoutes);
+app.use('/api/proveedores', proveedorRoutes);
+app.use('/api/categorias', categoriaRoutes);
+app.use('/api/productos', productoRoutes);
+app.use('/api/variantes', varianteRoutes);
+app.use('/api/compras', compraRoutes);
+
+// Cualquier ruta /api/* no registrada responde 404 JSON
+app.use('/api', rutaNoEncontrada);
+
+// Frontend estático (SPA vanilla HTML/CSS/JS + Flowbite)
+const frontendDir = path.resolve(__dirname, '../../frontend');
+app.use(express.static(frontendDir));
+
+app.get('*', (req, res) => {
+  res.sendFile(path.join(frontendDir, 'index.html'));
+});
+
+// Manejador central de errores (incluye mapeo PL/pgSQL -> HTTP)
+app.use(manejadorErrores);
+
+function iniciar() {
+  return app.listen(config.port, () => {
+    console.log(`[ERP] Moto Repuestos Osorio escuchando en http://localhost:${config.port}`);
+  });
+}
+
+if (require.main === module) {
+  iniciar();
+}
+
+module.exports = { app, iniciar };

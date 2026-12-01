@@ -1,0 +1,20 @@
+{
+  "name": "moto-repuestos-osorio-backend",
+  "version": "1.0.0",
+  "description": "Backend ERP Moto Repuestos Osorio (Kardex, Seriales y Sucursales)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}
