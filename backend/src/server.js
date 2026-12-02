@@ -4,7 +4,7 @@ const config = require('./config/environment');
 const db = require('./database/db');
 const { manejadorErrores, rutaNoEncontrada } = require('./middleware/errores');
 const { verificarToken } = require('./middleware/auth');
-const { requerirAlgunPermiso } = require('./middleware/permisos');
+const { requerirPermiso, requerirAlgunPermiso } = require('./middleware/permisos');
 const authRoutes = require('./routes/AuthRoutes');
 const usuarioRoutes = require('./routes/UsuarioRoutes');
 const rolRoutes = require('./routes/RolRoutes');
@@ -15,7 +15,17 @@ const categoriaRoutes = require('./routes/CategoriaRoutes');
 const productoRoutes = require('./routes/ProductoRoutes');
 const varianteRoutes = require('./routes/VarianteRoutes');
 const compraRoutes = require('./routes/CompraRoutes');
+const trasladoRoutes = require('./routes/TrasladoRoutes');
+const ventaRoutes = require('./routes/VentaRoutes');
+const pagoVentaRoutes = require('./routes/PagoVentaRoutes');
+const pagoCompraRoutes = require('./routes/PagoCompraRoutes');
+const unidadRoutes = require('./routes/UnidadRoutes');
+const kardexRoutes = require('./routes/KardexRoutes');
+const dashboardRoutes = require('./routes/DashboardRoutes');
+const reporteRoutes = require('./routes/ReporteRoutes');
+const auditoriaRoutes = require('./routes/AuditoriaRoutes');
 const rolController = require('./controller/rolController');
+const dashboardController = require('./controller/dashboardController');
 
 const app = express();
 
@@ -55,6 +65,17 @@ app.use('/api/categorias', categoriaRoutes);
 app.use('/api/productos', productoRoutes);
 app.use('/api/variantes', varianteRoutes);
 app.use('/api/compras', compraRoutes);
+app.use('/api/traslados', trasladoRoutes);
+app.use('/api/ventas', ventaRoutes);
+app.use('/api/cxc', pagoVentaRoutes);
+app.use('/api/cxp', pagoCompraRoutes);
+app.use('/api/inventario', unidadRoutes);
+app.use('/api/inventario', kardexRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/reportes', reporteRoutes);
+app.use('/api/auditoria', auditoriaRoutes);
+app.get('/api/configuracion', verificarToken, dashboardController.obtenerConfiguracion);
+app.put('/api/configuracion', verificarToken, requerirPermiso('roles.editar'), dashboardController.actualizarConfiguracion);
 
 // Cualquier ruta /api/* no registrada responde 404 JSON
 app.use('/api', rutaNoEncontrada);

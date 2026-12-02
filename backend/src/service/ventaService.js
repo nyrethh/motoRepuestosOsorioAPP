@@ -1,0 +1,335 @@
+const db = require('../database/db');
+const settingsStore = require('../config/settingsStore');
+const ventaRepository = require('../repository/ventaRepository');
+const clienteRepository = require('../repository/clienteRepository');
+const ubicacionRepository = require('../repository/ubicacionRepository');
+const varianteRepository = require('../repository/varianteRepository');
+const auditoriaHelper = require('../utils/auditoriaHelper');
+const { siguienteNumero, normalizarSerial, normalizarSeriales, redondear } = require('../utils/numeracion');
+const { validarYCalcularPago } = require('../utils/moneda');
+const { resolverUbicacionOrigen } = require('../middleware/ubicacion');
+const { AppError } = require('../middleware/errores');
+
+const MONEDAS_BASE = ['USD', 'VES', 'COP'];
+
+async function listar(filtros = {}, actor = null) {
+  const filtrosAplicados = { ...filtros };
+  if (actor?.fk_ubicacion && !filtrosAplicados.ubicacion) {
+    filtrosAplicados.ubicacion = actor.fk_ubicacion;
+  }
+  return ventaRepository.listar(filtrosAplicados);
+}
+
+async function obtenerDetalle(idVenta) {
+  const venta = await ventaRepository.obtenerPorId(idVenta);
+  if (!venta) throw new AppError('Venta no encontrada.', 404);
+  const [detalles, pagos] = await Promise.all([
+    ventaRepository.obtenerDetalles(idVenta),
+    ventaRepository.obtenerPagos(idVenta)
+  ]);
+  return { ...venta, detalles, pagos };
+}
+
+async function crear(datos, actor, ip) {
+  // Ubicación de origen: fija para usuarios de sucursal, libre para admin
+  const fk_ubicacion_origen = resolverUbicacionOrigen(
+    actor,
+    datos.fk_ubicacion_origen || datos.ubicacion
+  );
+
+  const tipo_pago = String(datos.tipo_pago || 'contado').trim().toLowerCase();
+  if (!['contado', 'credito'].includes(tipo_pago)) {
+    throw new AppError("El tipo de pago debe ser 'contado' o 'credito'.", 400);
+  }
+
+  const moneda_base = String(
+    datos.moneda_base || settingsStore.leerConfiguracion().moneda_base || 'USD'
+  )
+    .trim()
+    .toUpperCase();
+  if (!MONEDAS_BASE.includes(moneda_base)) {
+    throw new AppError(`Moneda base inválida. Use: ${MONEDAS_BASE.join(', ')}.`, 400);
+  }
+
+  const fk_cliente =
+    datos.fk_cliente !== undefined && datos.fk_cliente !== null && datos.fk_cliente !== ''
+      ? parseInt(datos.fk_cliente, 10)
+      : null;
+
+  if (tipo_pago === 'credito' && !fk_cliente) {
+    throw new AppError('El cliente es obligatorio para ventas a crédito.', 400);
+  }
+
+  if (fk_cliente !== null) {
+    if (!Number.isInteger(fk_cliente)) {
+      throw new AppError('Cliente inválido.', 400);
+    }
+    const cliente = await clienteRepository.obtenerPorId(fk_cliente);
+    if (!cliente || cliente.estado_cli !== 'A') {
+      throw new AppError('El cliente seleccionado no existe o está inactivo.', 400);
+    }
+  }
+
+  const ubicacion = await ubicacionRepository.obtenerPorId(fk_ubicacion_origen);
+  if (!ubicacion) {
+    throw new AppError(`La ubicación de origen "${fk_ubicacion_origen}" no existe.`, 400);
+  }
+
+  const detallesEntrada = Array.isArray(datos.detalles) ? datos.detalles : [];
+  if (!detallesEntrada.length) {
+    throw new AppError('La venta debe incluir al menos un producto/variante.', 400);
+  }
+
+  // Preparar líneas: para motos 1 línea por serial con cantidad = 1; para accesorios cantidad libre
+  const lineasPreparadas = [];
+  const serialesUsados = new Set();
+
+  for (const item of detallesEntrada) {
+    const fk_variante = parseInt(item.fk_variante, 10);
+    if (!Number.isInteger(fk_variante)) {
+      throw new AppError('Todas las líneas deben indicar una variante válida.', 400);
+    }
+
+    const variante = await varianteRepository.obtenerPorId(fk_variante);
+    if (!variante || variante.estado_variante !== 'A' || variante.estado_prod !== 'A') {
+      throw new AppError(`La variante #${fk_variante} no existe o está inactiva.`, 400);
+    }
+
+    const precio_unitario_base = redondear(
+      item.precio_unitario_base !== undefined && item.precio_unitario_base !== ''
+        ? item.precio_unitario_base
+        : variante.precio_venta_base,
+      2
+    );
+    if (!Number.isFinite(precio_unitario_base) || precio_unitario_base < 0) {
+      throw new AppError('El precio unitario es inválido.', 400);
+    }
+
+    if (variante.requiere_serial) {
+      // Soportar tanto { serial: 'ABC' } como { seriales: ['ABC', 'DEF'] } expandiendo a 1 línea por moto
+      const listaSeriales = Array.isArray(item.seriales)
+        ? normalizarSeriales(item.seriales)
+        : item.serial
+          ? [normalizarSerial(item.serial)]
+          : [];
+
+      if (!listaSeriales.length) {
+        throw new AppError('Debes indicar un serial por cada moto.', 400);
+      }
+
+      for (const serial of listaSeriales) {
+        if (serialesUsados.has(serial)) {
+          throw new AppError(`El serial ${serial} está repetido dentro de la misma venta.`, 400);
+        }
+        serialesUsados.add(serial);
+        lineasPreparadas.push({
+          fk_variante,
+          cantidad: 1,
+          precio_unitario_base,
+          subtotal_base: precio_unitario_base,
+          serial
+        });
+      }
+    } else {
+      const cantidad = parseInt(item.cantidad, 10);
+      if (!Number.isInteger(cantidad) || cantidad <= 0) {
+        throw new AppError('La cantidad de accesorios/repuestos debe ser mayor a 0.', 400);
+      }
+      lineasPreparadas.push({
+        fk_variante,
+        cantidad,
+        precio_unitario_base,
+        subtotal_base: redondear(cantidad * precio_unitario_base, 2),
+        serial: null
+      });
+    }
+  }
+
+  const subtotal = redondear(
+    lineasPreparadas.reduce((acc, l) => acc + l.subtotal_base, 0),
+    2
+  );
+  const descuento = redondear(datos.descuento ?? 0, 2);
+  const impuesto = redondear(datos.impuesto ?? 0, 2);
+
+  if (descuento < 0 || impuesto < 0) {
+    throw new AppError('El descuento y el impuesto no pueden ser negativos.', 400);
+  }
+
+  const total_base = redondear(subtotal + impuesto - descuento, 2);
+  if (total_base <= 0) {
+    throw new AppError('El total de la venta debe ser mayor a 0.', 400);
+  }
+
+  // Validar pago inicial si es contado (obligatorio) o abono inicial en crédito (opcional)
+  let pagoInicial = null;
+  if (tipo_pago === 'contado') {
+    const pagoEntrada = datos.pago || {
+      moneda: 'USD',
+      metodo_pago: 'efectivo',
+      monto_recibido: total_base,
+      tasa_cambio: 1,
+      notas: 'Pago de contado'
+    };
+    pagoInicial = validarYCalcularPago(pagoEntrada);
+    if (pagoInicial.monto_base > total_base) {
+      throw new AppError('El pago inicial no puede superar el total de la venta.', 400);
+    }
+  } else if (datos.pago && Number(datos.pago.monto_recibido) > 0) {
+    pagoInicial = validarYCalcularPago(datos.pago);
+    if (pagoInicial.monto_base > total_base) {
+      throw new AppError('El abono inicial no puede superar el total de la venta.', 400);
+    }
+  }
+
+  return db.withTransaction(async (client) => {
+    const numero_venta = await siguienteNumero(client, {
+      tabla: 'ventas',
+      columna: 'numero_venta',
+      prefijo: 'V'
+    });
+    const numero_factura = await siguienteNumero(client, {
+      tabla: 'facturas',
+      columna: 'numero_factura',
+      prefijo: 'F'
+    });
+
+    const id_venta = await ventaRepository.agregarVenta(
+      {
+        numero_venta,
+        fk_cliente,
+        fk_usuario: actor.id_usuario,
+        fk_ubicacion_origen,
+        moneda_base,
+        subtotal,
+        impuesto,
+        descuento,
+        total_base,
+        tipo_pago,
+        estado_venta: 'completada'
+      },
+      client
+    );
+
+    // Insertar detalles -> trigger trg_detalle_venta_kardex genera salida, descuenta stock y marca vendida
+    for (const linea of lineasPreparadas) {
+      await ventaRepository.agregarDetalle(
+        {
+          fk_venta: id_venta,
+          fk_variante: linea.fk_variante,
+          cantidad: linea.cantidad,
+          precio_unitario_base: linea.precio_unitario_base,
+          subtotal_base: linea.subtotal_base,
+          serial: linea.serial
+        },
+        client
+      );
+    }
+
+    if (pagoInicial) {
+      await ventaRepository.agregarPago(
+        {
+          fk_venta: id_venta,
+          fk_usuario: actor.id_usuario,
+          ...pagoInicial
+        },
+        client
+      );
+    }
+
+    const pagadoTotal = pagoInicial && pagoInicial.monto_base >= total_base;
+    const estado_fact = tipo_pago === 'contado' || pagadoTotal ? 'pagada' : 'pendiente';
+
+    await ventaRepository.agregarFactura(
+      {
+        numero_factura,
+        fk_venta: id_venta,
+        total_base,
+        estado_fact
+      },
+      client
+    );
+
+    const venta = await ventaRepository.obtenerPorId(id_venta, client);
+    const detalles = await ventaRepository.obtenerDetalles(id_venta, client);
+    const pagos = await ventaRepository.obtenerPagos(id_venta, client);
+    const resultado = { ...venta, detalles, pagos };
+
+    await auditoriaHelper.registrar({
+      tabla: 'ventas',
+      operacion: 'INSERT',
+      idRegistro: id_venta,
+      datosAnteriores: null,
+      datosNuevos: resultado,
+      idUsuario: actor.id_usuario,
+      ip,
+      client
+    });
+
+    return resultado;
+  });
+}
+
+async function anular(idVenta, actor, ip) {
+  const anterior = await ventaRepository.obtenerPorId(idVenta);
+  if (!anterior) throw new AppError('Venta no encontrada.', 404);
+  if (anterior.estado_venta === 'anulada') {
+    throw new AppError('La venta ya se encuentra anulada.', 409);
+  }
+
+  return db.withTransaction(async (client) => {
+    // Anulación comercial/financiera: NO revierte stock ni unidades (kardex inmutable)
+    await ventaRepository.modificarVenta(
+      {
+        id_venta: anterior.id_venta,
+        numero_venta: anterior.numero_venta,
+        fk_cliente: anterior.fk_cliente,
+        fk_usuario: anterior.fk_usuario,
+        fk_ubicacion_origen: anterior.fk_ubicacion_origen,
+        moneda_base: anterior.moneda_base,
+        subtotal: Number(anterior.subtotal),
+        impuesto: Number(anterior.impuesto),
+        descuento: Number(anterior.descuento),
+        total_base: Number(anterior.total_base),
+        tipo_pago: anterior.tipo_pago,
+        estado_venta: 'anulada'
+      },
+      client
+    );
+
+    if (anterior.id_factura) {
+      await ventaRepository.modificarFactura(
+        {
+          id_factura: anterior.id_factura,
+          numero_factura: anterior.numero_factura,
+          fk_venta: anterior.id_venta,
+          total_base: Number(anterior.total_base),
+          estado_fact: 'anulada'
+        },
+        client
+      );
+    }
+
+    const actualizada = await ventaRepository.obtenerPorId(idVenta, client);
+
+    await auditoriaHelper.registrar({
+      tabla: 'ventas',
+      operacion: 'UPDATE',
+      idRegistro: idVenta,
+      datosAnteriores: anterior,
+      datosNuevos: actualizada,
+      idUsuario: actor.id_usuario,
+      ip,
+      client
+    });
+
+    return actualizada;
+  });
+}
+
+module.exports = {
+  listar,
+  obtenerDetalle,
+  crear,
+  anular
+};

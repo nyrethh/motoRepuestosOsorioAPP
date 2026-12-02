@@ -1585,3 +1585,108 @@ dialog {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* Extensiones aditivas para ERP Moto Repuestos Osorio (matriz de permisos, chips, auditoría) */
+.perm-matrix {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+    margin-top: 8px;
+}
+.perm-module {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: #fafbf8;
+}
+.perm-module-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 650;
+    text-transform: capitalize;
+}
+.perm-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    margin: 4px 0;
+    cursor: pointer;
+}
+.perm-check input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    accent-color: var(--green);
+}
+.codigo {
+    text-transform: uppercase;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.json-box {
+    background: #f5f6f2;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    overflow: auto;
+    max-height: 260px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.tabs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+.tabs-bar button.active {
+    background: var(--green);
+    color: #fff;
+    border-color: var(--green);
+}
+.badge-warn {
+    background: #fef3c7;
+    color: #92400e;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.badge-ok {
+    background: #d9edb3;
+    color: #153b32;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.badge-err {
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.line-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr auto;
+    gap: 10px;
+    align-items: end;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fafbf8;
+    margin-bottom: 8px;
+}
+@media (max-width: 600px) {
+    .line-row {
+        grid-template-columns: 1fr;
+    }
+}
