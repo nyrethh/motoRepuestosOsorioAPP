@@ -1,11 +1,6 @@
 node_modules/
-backend/node_modules/
-.vercel
-.env
-.env.local
-.env.*.local
 backend/.env
-backend/.env.local
+.env
 *.log
 .DS_Store
 Thumbs.db

@@ -1,4 +1,4 @@
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 const db = require('../database/db');
 const usuarioRepository = require('../repository/usuarioRepository');
 const rolRepository = require('../repository/rolRepository');

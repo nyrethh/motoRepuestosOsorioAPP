@@ -1,21 +1,9 @@
-
 PORT=3000
-NODE_ENV=development
-
-# --- Opción 1: PostgreSQL en la nube (Neon / Supabase / Railway / Vercel) ---
-# DATABASE_URL=postgresql://usuario:password@ep-xxxx-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
-# DB_SSL=true
-
-# --- Opción 2: PostgreSQL local ---
 DB_HOST=localhost
 DB_PORT=5432
-DB_NAME=kiro_motos
+DB_NAME=motoRepuestosOsoriosbd
 DB_USER=postgres
-DB_PASSWORD=tu_password_local
-
-# --- Seguridad JWT (OBLIGATORIO usar una clave larga y única en producción) ---
-JWT_SECRET=cambia-esto-por-una-clave-secreta-larga-y-aleatoria
+DB_PASSWORD=
+JWT_SECRET=cambia-esto-por-un-secreto-largo
 JWT_EXPIRES=8h
-
-# --- Nombre de empresa (opcional) ---
-EMPRESA_NOMBRE=Moto Repuestos Osorio
+MONEDA_BASE=USD
