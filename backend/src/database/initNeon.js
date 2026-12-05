@@ -1,15 +1,4 @@
-/**
- * Inicializador de base de datos PostgreSQL (Neon / Supabase / Local)
- * Ejecuta en orden exacto:
- *   1. motos_erp_kardex.sql
- *   2. motos_erp_crud_public.sql
- *   3. funcionTrigger.sql
- *   4. seed.sql
- *
- * Uso en PowerShell:
- *   $env:DATABASE_URL="postgres://usuario:clave@host-pooler.neon.tech/neondb?sslmode=require"
- *   npm run db:init
- */
+
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
@@ -19,10 +8,28 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const ARCHIVOS_SQL = [
   'motos_erp_kardex.sql',
-  'motos_erp_crud_public.sql',
   'funcionTrigger.sql',
+  'motos_erp_crud_public.sql',
   'seed.sql'
 ];
+
+const MARCADOR_PRUEBAS_CRUD = '-- LLAMADO DE LAS FUNCIONES -- PRUEBA DE LAS FUNCIONES';
+
+function prepararSql(nombre, contenido) {
+  let sql = contenido;
+
+  // En motos_erp_crud_public.sql recortar el bloque final de pruebas demo
+  if (nombre === 'motos_erp_crud_public.sql') {
+    const idx = sql.indexOf(MARCADOR_PRUEBAS_CRUD);
+    if (idx !== -1) {
+      sql = sql.slice(0, idx);
+    }
+  }
+
+  // En Neon el usuario propietario es neondb_owner (no "postgres")
+  sql = sql.replace(/OWNER\s+TO\s+postgres\s*;/gi, 'OWNER TO CURRENT_USER;');
+  return sql;
+}
 
 async function main() {
   const connectionString = process.env.DATABASE_URL ? String(process.env.DATABASE_URL).trim() : null;
@@ -41,19 +48,26 @@ async function main() {
     await client.connect();
     console.log('[DB:INIT] Conexión establecida con PostgreSQL.');
 
+    const check = await client.query(`SELECT to_regclass('public.ubicaciones') AS tabla`);
+    const esquemaExiste = Boolean(check.rows[0]?.tabla);
+
     for (const nombre of ARCHIVOS_SQL) {
+      if (nombre === 'motos_erp_kardex.sql' && esquemaExiste) {
+        console.log(`[DB:INIT] Omitiendo ${nombre} (las tablas ya existen).`);
+        continue;
+      }
       const ruta = path.resolve(__dirname, nombre);
       if (!fs.existsSync(ruta)) {
         throw new Error(`No se encontró el archivo SQL: ${nombre}`);
       }
-      const sql = fs.readFileSync(ruta, 'utf8');
+      const sql = prepararSql(nombre, fs.readFileSync(ruta, 'utf8'));
       console.log(`[DB:INIT] Ejecutando ${nombre}...`);
       await client.query(sql);
       console.log(`[DB:INIT] OK: ${nombre}`);
     }
 
-    console.log('[DB:INIT] Base de datos inicializada correctamente.');
-    console.log('[DB:INIT] Usuario inicial: admin / admin123 (recuerda cambiar la contraseña al ingresar).');
+    console.log('[DB:INIT] Base de datos inicializada correctamente y lista para Vercel.');
+    console.log('[DB:INIT] Usuario inicial: admin / admin123 (cambia la contraseña apenas ingreses).');
   } finally {
     await client.end().catch(() => {});
   }
