@@ -3,10 +3,22 @@ const dotenv = require('dotenv');
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+const isProd = (process.env.NODE_ENV || 'development') === 'production';
+const isVercel = Boolean(process.env.VERCEL);
+const databaseUrl = process.env.DATABASE_URL ? String(process.env.DATABASE_URL).trim() : null;
+const dbSsl =
+  process.env.DB_SSL !== undefined
+    ? String(process.env.DB_SSL).toLowerCase() === 'true'
+    : Boolean(databaseUrl && !databaseUrl.includes('localhost') && !databaseUrl.includes('127.0.0.1'));
+
 const config = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
+  isProd,
+  isVercel,
   db: {
+    connectionString: databaseUrl,
+    ssl: dbSsl,
     host: process.env.DB_HOST || 'localhost',
     port: parseInt(process.env.DB_PORT || '5432', 10),
     database: process.env.DB_NAME || 'kiro_motos',
@@ -17,7 +29,8 @@ const config = {
     secret: process.env.JWT_SECRET || 'cambia-esto-por-un-secreto-largo',
     expiresIn: process.env.JWT_EXPIRES || '8h'
   },
-  monedaBaseDefecto: (process.env.MONEDA_BASE || 'USD').toUpperCase()
+  empresaNombre: process.env.EMPRESA_NOMBRE || 'Moto Repuestos Osorio',
+  monedaBaseDefecto: 'USD'
 };
 
 module.exports = config;
