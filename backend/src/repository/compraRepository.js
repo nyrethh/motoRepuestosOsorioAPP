@@ -1,6 +1,18 @@
 const db = require('../database/db');
+const { extraerPaginacion } = require('../utils/paginacion');
 
-async function listar({ desde = null, hasta = null, fk_proveedor = null, ubicacion = null, estado = null, tipo_pago = null } = {}) {
+async function listar({
+  desde = null,
+  hasta = null,
+  fk_proveedor = null,
+  ubicacion = null,
+  estado = null,
+  tipo_pago = null,
+  busqueda = null,
+  page = null,
+  limit = null,
+  offset = 0
+} = {}) {
   const filtros = [];
   const params = [];
 
@@ -28,11 +40,22 @@ async function listar({ desde = null, hasta = null, fk_proveedor = null, ubicaci
     params.push(tipo_pago);
     filtros.push(`c.tipo_pago = $${params.length}::tipo_pago_enum`);
   }
+  if (busqueda) {
+    params.push(`%${busqueda}%`);
+    filtros.push(`(c.numero_compra ILIKE $${params.length} OR pr.nombre_o_empresa ILIKE $${params.length} OR ub.nombre ILIKE $${params.length})`);
+  }
 
   const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
+  const paginado = limit !== null && limit !== undefined;
+  let limitClause = '';
+  if (paginado) {
+    params.push(limit, offset);
+    limitClause = `LIMIT $${params.length - 1} OFFSET $${params.length}`;
+  }
   const { rows } = await db.query(
     `SELECT
        c.*,
+       ${paginado ? 'COUNT(*) OVER()::int AS _total_count,' : ''}
        pr.nombre_o_empresa AS proveedor_nombre,
        u.usuario AS usuario_login,
        u.nombre || ' ' || u.apellidos AS usuario_nombre,
@@ -53,10 +76,11 @@ async function listar({ desde = null, hasta = null, fk_proveedor = null, ubicaci
      JOIN usuarios u ON u.id_usuario = c.fk_usuario
      JOIN ubicaciones ub ON ub.id_ubicacion = c.fk_ubicacion_destino
      ${where}
-     ORDER BY c.fecha DESC, c.id_compra DESC`,
+     ORDER BY c.fecha DESC, c.id_compra DESC
+     ${limitClause}`,
     params
   );
-  return rows;
+  return paginado ? extraerPaginacion(rows, { page: page || 1, limit }) : rows;
 }
 
 async function obtenerPorId(idCompra, client = null) {

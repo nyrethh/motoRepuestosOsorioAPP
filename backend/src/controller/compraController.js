@@ -1,5 +1,5 @@
 const compraService = require('../service/compraService');
-const { ok, creado } = require('../utils/respuesta');
+const { ok, okPaginado, creado } = require('../utils/respuesta');
 const { obtenerIp } = require('../utils/auditoriaHelper');
 
 async function listar(req, res, next) {
@@ -11,11 +11,14 @@ async function listar(req, res, next) {
         fk_proveedor: req.query.fk_proveedor || null,
         ubicacion: req.query.ubicacion || null,
         estado: req.query.estado || null,
-        tipo_pago: req.query.tipo_pago || null
+        tipo_pago: req.query.tipo_pago || null,
+        busqueda: req.query.busqueda || null,
+        page: req.query.page,
+        limit: req.query.limit
       },
       req.usuario
     );
-    return ok(res, data, 'Compras listadas correctamente');
+    return okPaginado(res, data, 'Compras listadas correctamente');
   } catch (err) {
     return next(err);
   }

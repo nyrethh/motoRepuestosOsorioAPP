@@ -3,7 +3,7 @@ const { parsearPaginacion } = require('../utils/paginacion');
 const { AppError } = require('../middleware/errores');
 
 async function listar(query = {}, actor = null) {
-  const { limit, offset } = parsearPaginacion(query, { page: 1, limit: 100, maxLimit: 500 });
+  const { page, limit, offset } = parsearPaginacion(query, { page: 1, limit: 25, maxLimit: 500 });
   const ubicacion = actor?.fk_ubicacion || query.ubicacion || null;
   return kardexRepository.listarMovimientos({
     tipo: query.tipo || null,
@@ -13,6 +13,7 @@ async function listar(query = {}, actor = null) {
     desde: query.desde || null,
     hasta: query.hasta || null,
     busqueda: query.busqueda || null,
+    page,
     limit,
     offset
   });

@@ -15,12 +15,18 @@ globalThis.VistaEntradas = (function () {
       btnNueva.hidden = false;
     }
 
+    const movPag = { page: 1, limit: 25 };
+    const ordPag = { page: 1, limit: 25 };
+    let ordDebounce = null;
+    const movPagWrap = $('#ent-mov-pag', main);
+    const ordPagWrap = $('#ent-ord-pag', main);
+
     const [ubicRes, movRes, comprasRes] = await Promise.all([
       ErpApi.get('/ubicaciones'),
       puedeVerMovs
-        ? ErpApi.get('/inventario/movimientos?tipo=compra&limit=200', { silent403: true }).catch(() => ({ data: [] }))
+        ? ErpApi.get(`/inventario/movimientos?tipo=compra&page=1&limit=${movPag.limit}`, { silent403: true }).catch(() => ({ data: [] }))
         : Promise.resolve({ data: [] }),
-      ErpApi.get('/compras').catch(() => ({ data: [] }))
+      ErpApi.get(`/compras?page=1&limit=${ordPag.limit}`).catch(() => ({ data: [] }))
     ]);
 
     const ubicaciones = ubicRes.data || [];
@@ -142,9 +148,13 @@ globalThis.VistaEntradas = (function () {
     pintarMovimientos(movimientosActuales);
     pintarOrdenes(ordenesActuales);
 
-    // Filtros en vivo para Entradas recibidas
+    // Filtros en vivo para Entradas recibidas (con paginación servidor)
     const cargarMovimientosFiltrados = async () => {
-      const qs = new URLSearchParams({ tipo: 'compra', limit: '200' });
+      const qs = new URLSearchParams({
+        tipo: 'compra',
+        page: String(movPag.page),
+        limit: String(movPag.limit)
+      });
       const q = $('#ent-q', main)?.value.trim();
       const ubi = $('#ent-ubicacion', main)?.value;
       const desde = $('#ent-desde', main)?.value;
@@ -156,31 +166,69 @@ globalThis.VistaEntradas = (function () {
       try {
         const r = await ErpApi.get('/inventario/movimientos?' + qs.toString());
         pintarMovimientos(r.data || []);
+        ErpPaginacion.render(movPagWrap, r.paginacion, ({ page, limit }) => {
+          movPag.page = page;
+          movPag.limit = limit;
+          cargarMovimientosFiltrados();
+        });
       } catch (err) {
         toast(err.message, true);
       }
     };
 
+    ErpPaginacion.render(movPagWrap, movRes.paginacion, ({ page, limit }) => {
+      movPag.page = page;
+      movPag.limit = limit;
+      cargarMovimientosFiltrados();
+    });
+
+    const resetYCargarMovs = () => {
+      movPag.page = 1;
+      cargarMovimientosFiltrados();
+    };
+
     $('#ent-q', main).addEventListener('input', () => {
       clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(cargarMovimientosFiltrados, 220);
+      debounceTimer = setTimeout(resetYCargarMovs, 220);
     });
-    $('#ent-ubicacion', main).addEventListener('change', cargarMovimientosFiltrados);
-    $('#ent-desde', main).addEventListener('change', cargarMovimientosFiltrados);
-    $('#ent-hasta', main).addEventListener('change', cargarMovimientosFiltrados);
+    $('#ent-ubicacion', main).addEventListener('change', resetYCargarMovs);
+    $('#ent-desde', main).addEventListener('change', resetYCargarMovs);
+    $('#ent-hasta', main).addEventListener('change', resetYCargarMovs);
 
-    // Filtro local rápido en Órdenes de compra
-    $('#ord-q', main)?.addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      const filtradas = !q
-        ? ordenesActuales
-        : ordenesActuales.filter(
-            (c) =>
-              String(c.numero_compra || '').toLowerCase().includes(q) ||
-              String(c.proveedor_nombre || '').toLowerCase().includes(q) ||
-              String(c.ubicacion_nombre || '').toLowerCase().includes(q)
-          );
-      pintarOrdenes(filtradas);
+    // Filtro y paginación servidor en Órdenes de compra
+    const cargarOrdenesPaginadas = async () => {
+      const qs = new URLSearchParams({
+        page: String(ordPag.page),
+        limit: String(ordPag.limit)
+      });
+      const q = $('#ord-q', main)?.value.trim();
+      if (q) qs.set('busqueda', q);
+      try {
+        const r = await ErpApi.get('/compras?' + qs.toString());
+        ordenesActuales = r.data || [];
+        pintarOrdenes(ordenesActuales);
+        ErpPaginacion.render(ordPagWrap, r.paginacion, ({ page, limit }) => {
+          ordPag.page = page;
+          ordPag.limit = limit;
+          cargarOrdenesPaginadas();
+        });
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+
+    ErpPaginacion.render(ordPagWrap, comprasRes.paginacion, ({ page, limit }) => {
+      ordPag.page = page;
+      ordPag.limit = limit;
+      cargarOrdenesPaginadas();
+    });
+
+    $('#ord-q', main)?.addEventListener('input', () => {
+      clearTimeout(ordDebounce);
+      ordDebounce = setTimeout(() => {
+        ordPag.page = 1;
+        cargarOrdenesPaginadas();
+      }, 250);
     });
 
     // Exportar CSV

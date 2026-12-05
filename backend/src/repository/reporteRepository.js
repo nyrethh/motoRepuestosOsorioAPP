@@ -85,9 +85,13 @@ async function reporteVentas({ desde = null, hasta = null, ubicacion = null } = 
   };
 }
 
-async function reporteCobranzas({ desde = null, hasta = null } = {}) {
+async function reporteCobranzas({ desde = null, hasta = null, ubicacion = null } = {}) {
   const params = [];
-  const filtro = construirFiltroFecha('pv.fecha_pago', { desde, hasta }, params);
+  const filtro = construirFiltroFecha(
+    'pv.fecha_pago',
+    { desde, hasta, ubicacion, colUbicacion: 'v.fk_ubicacion_origen' },
+    params
+  );
 
   const { rows } = await db.query(
     `SELECT
@@ -194,9 +198,134 @@ async function reporteValorInventario({ ubicacion = null } = {}) {
   };
 }
 
+async function reporteResumenSucursales({ desde = null, hasta = null, ubicacion = null } = {}) {
+  const paramsUbic = [];
+  const filtroUbic = ubicacion ? (paramsUbic.push(ubicacion), `WHERE ub.id_ubicacion = $1`) : '';
+
+  const paramsVen = [];
+  const filtroVen = construirFiltroFecha(
+    'v.fecha',
+    { desde, hasta, ubicacion, colUbicacion: 'v.fk_ubicacion_origen' },
+    paramsVen
+  );
+
+  const paramsCob = [];
+  const filtroCob = construirFiltroFecha(
+    'pv.fecha_pago',
+    { desde, hasta, ubicacion, colUbicacion: 'v.fk_ubicacion_origen' },
+    paramsCob
+  );
+
+  const paramsCxc = [];
+  const filtroCxc = ubicacion ? (paramsCxc.push(ubicacion), `AND v.fk_ubicacion_origen = $1`) : '';
+
+  const [ubicRes, stockRes, ventasRes, cobrosRes, rentRes, cxcRes] = await Promise.all([
+    db.query(
+      `SELECT id_ubicacion, nombre AS ubicacion_nombre
+       FROM ubicaciones ub
+       ${filtroUbic}
+       ORDER BY id_ubicacion ASC`,
+      paramsUbic
+    ),
+    db.query(
+      `SELECT
+         s.fk_ubicacion AS id_ubicacion,
+         COALESCE(SUM(s.cantidad), 0)::int AS total_unidades,
+         COALESCE(SUM(s.cantidad * p.precio_compra_base), 0)::numeric(14,2) AS valor_costo_base,
+         COALESCE(SUM(s.cantidad * p.precio_venta_base), 0)::numeric(14,2) AS valor_venta_base
+       FROM stock s
+       JOIN producto_variantes v ON v.id_variante = s.fk_variante
+       JOIN productos p ON p.codigo = v.fk_producto
+       ${ubicacion ? 'WHERE s.fk_ubicacion = $1' : ''}
+       GROUP BY s.fk_ubicacion`,
+      ubicacion ? [ubicacion] : []
+    ),
+    db.query(
+      `SELECT
+         v.fk_ubicacion_origen AS id_ubicacion,
+         COUNT(v.id_venta)::int AS cantidad_ventas,
+         COALESCE(SUM(v.total_base), 0)::numeric(14,2) AS total_ventas_base
+       FROM ventas v
+       WHERE v.estado_venta = 'completada' ${filtroVen}
+       GROUP BY v.fk_ubicacion_origen`,
+      paramsVen
+    ),
+    db.query(
+      `SELECT
+         v.fk_ubicacion_origen AS id_ubicacion,
+         COUNT(pv.id_pago_venta)::int AS cantidad_pagos,
+         COALESCE(SUM(pv.monto_base), 0)::numeric(14,2) AS total_cobrado_base
+       FROM pagos_ventas pv
+       JOIN ventas v ON v.id_venta = pv.fk_venta
+       WHERE v.estado_venta = 'completada' ${filtroCob}
+       GROUP BY v.fk_ubicacion_origen`,
+      paramsCob
+    ),
+    db.query(
+      `SELECT
+         v.fk_ubicacion_origen AS id_ubicacion,
+         COALESCE(SUM(dv.subtotal_base) - SUM(dv.cantidad * p.precio_compra_base), 0)::numeric(14,2) AS utilidad_base
+       FROM detalle_ventas dv
+       JOIN ventas v ON v.id_venta = dv.fk_venta
+       JOIN producto_variantes va ON va.id_variante = dv.fk_variante
+       JOIN productos p ON p.codigo = va.fk_producto
+       WHERE v.estado_venta = 'completada' ${filtroVen}
+       GROUP BY v.fk_ubicacion_origen`,
+      paramsVen
+    ),
+    db.query(
+      `SELECT
+         t.id_ubicacion,
+         COALESCE(SUM(t.saldo), 0)::numeric(14,2) AS saldo_cxc_pendiente,
+         COUNT(*) FILTER (WHERE t.saldo > 0.009)::int AS facturas_pendientes
+       FROM (
+         SELECT
+           v.fk_ubicacion_origen AS id_ubicacion,
+           GREATEST(v.total_base - COALESCE(SUM(pv.monto_base), 0), 0) AS saldo
+         FROM ventas v
+         LEFT JOIN pagos_ventas pv ON pv.fk_venta = v.id_venta
+         WHERE v.estado_venta = 'completada' ${filtroCxc}
+         GROUP BY v.id_venta, v.fk_ubicacion_origen, v.total_base
+       ) t
+       GROUP BY t.id_ubicacion`,
+      paramsCxc
+    )
+  ]);
+
+  const byId = (rows) => new Map(rows.map((r) => [r.id_ubicacion, r]));
+  const stockMap = byId(stockRes.rows);
+  const ventasMap = byId(ventasRes.rows);
+  const cobrosMap = byId(cobrosRes.rows);
+  const rentMap = byId(rentRes.rows);
+  const cxcMap = byId(cxcRes.rows);
+
+  return ubicRes.rows.map((u) => {
+    const st = stockMap.get(u.id_ubicacion) || {};
+    const vn = ventasMap.get(u.id_ubicacion) || {};
+    const cb = cobrosMap.get(u.id_ubicacion) || {};
+    const rn = rentMap.get(u.id_ubicacion) || {};
+    const cx = cxcMap.get(u.id_ubicacion) || {};
+    return {
+      id_ubicacion: u.id_ubicacion,
+      ubicacion_nombre: u.ubicacion_nombre,
+      total_unidades: Number(st.total_unidades || 0),
+      valor_costo_base: Number(st.valor_costo_base || 0),
+      valor_venta_base: Number(st.valor_venta_base || 0),
+      cantidad_ventas: Number(vn.cantidad_ventas || 0),
+      total_ventas_base: Number(vn.total_ventas_base || 0),
+      cantidad_pagos: Number(cb.cantidad_pagos || 0),
+      total_cobrado_base: Number(cb.total_cobrado_base || 0),
+      utilidad_base: Number(rn.utilidad_base || 0),
+      saldo_cxc_pendiente: Number(cx.saldo_cxc_pendiente || 0),
+      facturas_pendientes: Number(cx.facturas_pendientes || 0)
+    };
+  });
+}
+
 module.exports = {
   reporteVentas,
   reporteCobranzas,
   reporteRentabilidad,
-  reporteValorInventario
+  reporteValorInventario,
+  reporteResumenSucursales
 };

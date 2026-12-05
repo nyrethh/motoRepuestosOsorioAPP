@@ -7,45 +7,51 @@ function tienePermiso(permiso) {
 }
 
 const navs = [
-  ['dashboard', '◫', 'Vista general', () => tienePermiso('dashboard.ver')],
-  ['ventas', '↗', 'Ventas', () => tienePermiso('ventas.ver')],
-  ['cxc', '¤', 'Cuentas por cobrar', () => tienePermiso('cxc.ver')],
-  ['compras', '↓', 'Entradas / compras', () => tienePermiso('compras.ver')],
-  ['cxp', '¤', 'Cuentas por pagar', () => tienePermiso('cxp.ver')],
-  ['inventario', '▦', 'Inventario', () => tienePermiso('inventario.ver')],
-  ['traslados', '⇄', 'Traslados', () => tienePermiso('traslados.ver')],
-  ['productos', '◇', 'Productos', () => tienePermiso('catalogo.ver')],
-  ['seriales', '◇', 'Seriales', () => tienePermiso('inventario.ver') || tienePermiso('inventario.identificar')],
-  ['clientes', '♙', 'Clientes', () => tienePermiso('clientes.ver')],
-  ['proveedores', '♙', 'Proveedores', () => tienePermiso('proveedores.ver')],
-  ['reportes', '▤', 'Reportes', () => tienePermiso('reportes.ver')],
-  ['usuarios', '♙', 'Usuarios', () => tienePermiso('usuarios.ver')],
-  ['roles', '◈', 'Roles y permisos', () => tienePermiso('roles.ver')],
-  ['ubicaciones', '⌖', 'Ubicaciones', () => tienePermiso('usuarios.ver')],
-  ['auditoria', '☰', 'Auditoría', () => tienePermiso('auditoria.ver')],
-  ['configuracion', '⚙', 'Configuración', () => tienePermiso('roles.editar')]
+  ['dashboard', 'chart-pie', 'Vista general', () => tienePermiso('dashboard.ver')],
+  ['ventas', 'cart', 'Ventas', () => tienePermiso('ventas.ver')],
+  ['cxc', 'wallet', 'Cuentas por cobrar', () => tienePermiso('cxc.ver')],
+  ['compras', 'inbox', 'Entradas / compras', () => tienePermiso('compras.ver')],
+  ['cxp', 'receipt', 'Cuentas por pagar', () => tienePermiso('cxp.ver')],
+  ['inventario', 'archive', 'Inventario', () => tienePermiso('inventario.ver')],
+  ['traslados', 'arrows-repeat', 'Traslados', () => tienePermiso('traslados.ver')],
+  ['productos', 'tag', 'Productos', () => tienePermiso('catalogo.ver')],
+  ['seriales', 'qr-code', 'Seriales', () => tienePermiso('inventario.ver') || tienePermiso('inventario.identificar')],
+  ['clientes', 'users', 'Clientes', () => tienePermiso('clientes.ver')],
+  ['proveedores', 'building', 'Proveedores', () => tienePermiso('proveedores.ver')],
+  ['reportes', 'chart-mixed', 'Reportes', () => tienePermiso('reportes.ver')],
+  ['usuarios', 'user-circle', 'Usuarios', () => tienePermiso('usuarios.ver')],
+  ['roles', 'shield', 'Roles y permisos', () => tienePermiso('roles.ver')],
+  ['ubicaciones', 'map-pin', 'Ubicaciones', () => tienePermiso('usuarios.ver')],
+  ['auditoria', 'clipboard-list', 'Auditoría', () => tienePermiso('auditoria.ver')],
+  ['configuracion', 'cog', 'Configuración', () => tienePermiso('roles.editar')]
 ];
 
 const navGroups = [
-  { id: 'ventas', icon: '↗', label: 'Ventas y cobros', items: ['ventas', 'cxc'] },
-  { id: 'compras', icon: '↓', label: 'Compras y pagos', items: ['compras', 'cxp'] },
-  { id: 'inventario', icon: '▦', label: 'Inventario', items: ['inventario', 'traslados', 'productos', 'seriales'] },
-  { id: 'contactos', icon: '♙', label: 'Contactos', items: ['clientes', 'proveedores'] },
+  { id: 'ventas', icon: 'shopping-bag', label: 'Ventas y cobros', items: ['ventas', 'cxc'] },
+  { id: 'compras', icon: 'truck', label: 'Compras y pagos', items: ['compras', 'cxp'] },
+  { id: 'inventario', icon: 'layers', label: 'Inventario', items: ['inventario', 'traslados', 'productos', 'seriales'] },
+  { id: 'contactos', icon: 'address-book', label: 'Contactos', items: ['clientes', 'proveedores'] },
   {
     id: 'administracion',
-    icon: '▤',
+    icon: 'adjustments-horizontal',
     label: 'Administración',
     items: ['reportes', 'usuarios', 'roles', 'ubicaciones', 'auditoria', 'configuracion']
   }
 ];
 
 const navGroupsOpen = {
-  ventas: true,
-  compras: true,
-  inventario: true,
-  contactos: true,
-  administracion: true
+  ventas: false,
+  compras: false,
+  inventario: false,
+  contactos: false,
+  administracion: false
 };
+
+function cerrarTodosLosGrupos() {
+  Object.keys(navGroupsOpen).forEach((k) => {
+    navGroupsOpen[k] = false;
+  });
+}
 
 function canView(id) {
   const item = navs.find((n) => n[0] === id);
@@ -72,7 +78,7 @@ function renderNavItem(id) {
   const item = navs.find((entry) => entry[0] === id);
   if (!item || !canView(id)) return '';
   return `<button type="button" ${page === id ? 'class="active" aria-current="page"' : ''} onclick="go('${id}')">
-    <span class="nav-icon" aria-hidden="true">${item[1]}</span>${item[2]}
+    <span class="nav-icon" aria-hidden="true">${ErpIcon(item[1], 18)}</span>${item[2]}
   </button>`;
 }
 
@@ -81,11 +87,11 @@ function renderSidebarNav() {
     .map((group) => {
       const visibleItems = group.items.filter((id) => canView(id));
       if (!visibleItems.length) return '';
-      const isOpen = !!(navGroupsOpen[group.id] || visibleItems.includes(page));
+      const isOpen = !!navGroupsOpen[group.id];
       return `<div class="nav-group ${isOpen ? 'open' : ''}" data-group="${group.id}">
         <button type="button" class="nav-group-toggle" aria-expanded="${isOpen}" onclick="toggleNavGroup('${group.id}')">
-          <span class="nav-group-title"><span class="nav-icon" aria-hidden="true">${group.icon}</span>${group.label}</span>
-          <span class="nav-chevron" aria-hidden="true">▾</span>
+          <span class="nav-group-title"><span class="nav-icon" aria-hidden="true">${ErpIcon(group.icon, 18)}</span>${group.label}</span>
+          <span class="nav-chevron" aria-hidden="true">${ErpIcon('chevron-down', 15)}</span>
         </button>
         <div class="nav-group-items" ${isOpen ? '' : 'hidden'}>
           ${visibleItems.map(renderNavItem).join('')}
@@ -106,12 +112,13 @@ function setMenu(abierto) {
 
 function showLogin(message = '') {
   S = null;
+  cerrarTodosLosGrupos();
   setMenu(false);
   $('#app').innerHTML = `
     <div class="login">
       <div class="login-card">
-        <div class="brand"><b>n</b> nexo</div>
-        <h1>Moto Repuestos Osorio</h1>
+        <div class="brand"><b><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="22" height="22" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.25 9.75 16.5 12l-2.25 2.25m-4.5 0L7.5 12l2.25-2.25M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z" /></svg></b><div>Moto Repuestos Osorio<small>Kiro - Inventario</small></div></div>
+        <h1>Iniciar sesión</h1>
         <p>Inicia sesión con tu usuario asignado.</p>
         <form id="loginform" style="display:grid;gap:18px;margin-top:25px">
           <label>Usuario o correo
@@ -142,6 +149,7 @@ function showLogin(message = '') {
       );
       ErpApi.setToken(res.data.token);
       S = { user: res.data.usuario };
+      cerrarTodosLosGrupos();
       await ErpMoneda.cargar();
       page = primeraVistaPermitida() || '';
       window.location.hash = page ? '#/' + page : '#/';
@@ -207,29 +215,29 @@ function renderShell() {
   $('#app').innerHTML = `
     <div class="mobile-shade" hidden onclick="setMenu(false)"></div>
     <aside aria-label="Menú principal">
-      <div class="brand"><b>n</b><div>nexo<small>INVENTARIO CONECTADO</small></div></div>
+      <div class="brand"><b><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="22" height="22" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.25 9.75 16.5 12l-2.25 2.25m-4.5 0L7.5 12l2.25-2.25M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z" /></svg></b><div>Moto Repuestos Osorio<small>Kiro - Inventario</small></div></div>
       <div class="nav-label">MENÚ</div>
       <nav>${renderSidebarNav()}</nav>
       <div class="userbox" style="margin-top:auto">
         <div class="avatar" aria-hidden="true">${esc(inicial)}</div>
         <div style="min-width:0">
           <div style="font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(S.user.nombre)}</div>
-          <div style="font-size:11px;color:#b5c6b9">${esc(subtituloUsuario)}</div>
+          <div style="font-size:11px;color:#94A3B8">${esc(subtituloUsuario)}</div>
         </div>
       </div>
       <div class="sidebar-footer-actions">
-        <button type="button" class="sidebar-footer-btn" onclick="openPassword()">Clave</button>
-        <button type="button" class="sidebar-footer-btn" onclick="logout()">Salir</button>
+        <button type="button" class="sidebar-footer-btn" onclick="openPassword()">${ErpIcon('lock', 15)}Clave</button>
+        <button type="button" class="sidebar-footer-btn" onclick="logout()">${ErpIcon('logout', 15)}Salir</button>
       </div>
     </aside>
     <div class="shell-content">
       <header>
         <div style="display:flex;align-items:center;gap:10px;min-width:0">
-          <button type="button" class="menu-btn" aria-label="Abrir menú" onclick="setMenu(true)">☰</button>
+          <button type="button" class="menu-btn" aria-label="Abrir menú" onclick="setMenu(true)">${ErpIcon('bars', 20)}</button>
           <div class="breadcrumb">Mi negocio / <strong id="header-seccion">${esc(tituloSeccion)}</strong></div>
         </div>
         <div class="header-right">
-          <button type="button" class="button secondary small" id="btn-refresh" onclick="renderCurrentPage()">↻ Actualizar</button>
+          <button type="button" class="button secondary small" id="btn-refresh" onclick="renderCurrentPage()">${ErpIcon('refresh', 15)}Actualizar</button>
           <div class="avatar" aria-hidden="true">${esc(inicial)}</div>
         </div>
       </header>

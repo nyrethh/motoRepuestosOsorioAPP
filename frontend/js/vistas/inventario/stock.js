@@ -15,10 +15,13 @@ globalThis.VistaStock = (function () {
     if (btnEntrada && puedeEntrada) btnEntrada.hidden = false;
     if (btnTraslado && puedeTraslado) btnTraslado.hidden = false;
 
+    const kardexPag = { page: 1, limit: 25 };
+    const kardexPagWrap = $('#kardex-pag', main);
+
     const [stockRes, ubicRes, kardexRes] = await Promise.all([
       ErpApi.get('/inventario/stock'),
       ErpApi.get('/ubicaciones'),
-      ErpApi.get('/inventario/movimientos?limit=150')
+      ErpApi.get(`/inventario/movimientos?page=1&limit=${kardexPag.limit}`)
     ]);
 
     const todasUbicaciones = ubicRes.data || [];
@@ -79,7 +82,6 @@ globalThis.VistaStock = (function () {
     });
 
     const pintarStock = (lista) => {
-      stockActual = lista;
       const tb = $('#tbody-inv-stock', main);
       if (!tb) return;
       tb.innerHTML =
@@ -142,7 +144,8 @@ globalThis.VistaStock = (function () {
           .join('') || '<tr><td colspan="7" class="empty">Sin movimientos en el kardex con estos filtros.</td></tr>';
     };
 
-    pintarStock(stockActual);
+    const pagStock = ErpPaginacion.crearPaginadorLocal($('#stock-pag', main), pintarStock, { limit: 10 });
+    pagStock.setLista(stockActual);
     pintarKardex(kardexActual);
 
     // Filtros en vivo de Stock
@@ -153,7 +156,8 @@ globalThis.VistaStock = (function () {
       if ($('#inv-bajo', main)?.checked) qs.set('solo_bajo', 'true');
       try {
         const r = await ErpApi.get('/inventario/stock?' + qs.toString());
-        pintarStock(r.data || []);
+        stockActual = r.data || [];
+        pagStock.setLista(stockActual);
       } catch (err) {
         toast(err.message, true);
       }
@@ -167,7 +171,7 @@ globalThis.VistaStock = (function () {
 
     // Filtros en vivo de Kardex
     const cargarKardexFiltrado = async () => {
-      const qs = new URLSearchParams({ limit: '150' });
+      const qs = new URLSearchParams({ page: String(kardexPag.page), limit: String(kardexPag.limit) });
       const q = $('#k-q', main)?.value.trim();
       const tipo = $('#k-tipo', main)?.value;
       const ubi = $('#k-ubicacion', main)?.value;
@@ -181,19 +185,35 @@ globalThis.VistaStock = (function () {
       try {
         const r = await ErpApi.get('/inventario/movimientos?' + qs.toString());
         pintarKardex(r.data || []);
+        ErpPaginacion.render(kardexPagWrap, r.paginacion, ({ page, limit }) => {
+          kardexPag.page = page;
+          kardexPag.limit = limit;
+          cargarKardexFiltrado();
+        });
       } catch (err) {
         toast(err.message, true);
       }
     };
 
+    ErpPaginacion.render(kardexPagWrap, kardexRes.paginacion, ({ page, limit }) => {
+      kardexPag.page = page;
+      kardexPag.limit = limit;
+      cargarKardexFiltrado();
+    });
+
+    const resetYCargarKardex = () => {
+      kardexPag.page = 1;
+      cargarKardexFiltrado();
+    };
+
     $('#k-q', main).addEventListener('input', () => {
       clearTimeout(kardexDebounce);
-      kardexDebounce = setTimeout(cargarKardexFiltrado, 220);
+      kardexDebounce = setTimeout(resetYCargarKardex, 220);
     });
-    $('#k-tipo', main).addEventListener('change', cargarKardexFiltrado);
-    $('#k-ubicacion', main).addEventListener('change', cargarKardexFiltrado);
-    $('#k-desde', main).addEventListener('change', cargarKardexFiltrado);
-    $('#k-hasta', main).addEventListener('change', cargarKardexFiltrado);
+    $('#k-tipo', main).addEventListener('change', resetYCargarKardex);
+    $('#k-ubicacion', main).addEventListener('change', resetYCargarKardex);
+    $('#k-desde', main).addEventListener('change', resetYCargarKardex);
+    $('#k-hasta', main).addEventListener('change', resetYCargarKardex);
 
     // Exportar CSV
     $('#inv-csv', main).onclick = () => {

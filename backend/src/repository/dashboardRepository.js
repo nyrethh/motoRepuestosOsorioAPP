@@ -17,7 +17,9 @@ async function obtenerMetricasVentas(ubicacion = null) {
   return rows[0];
 }
 
-async function obtenerMetricasCxc() {
+async function obtenerMetricasCxc(ubicacion = null) {
+  const params = [];
+  const filtroUbic = ubicacion ? (params.push(ubicacion), `AND v.fk_ubicacion_origen = $1`) : '';
   const { rows } = await db.query(
     `SELECT
        COUNT(*)::int AS facturas_pendientes,
@@ -27,15 +29,20 @@ async function obtenerMetricasCxc() {
          f.id_factura,
          GREATEST(0, f.total_base - COALESCE(SUM(pv.monto_base), 0)) AS saldo
        FROM facturas f
+       JOIN ventas v ON v.id_venta = f.fk_venta
        LEFT JOIN pagos_ventas pv ON pv.fk_venta = f.fk_venta
        WHERE f.estado_fact = 'pendiente'
+       ${filtroUbic}
        GROUP BY f.id_factura, f.total_base
-     ) t`
+     ) t`,
+    params
   );
   return rows[0];
 }
 
-async function obtenerMetricasCxp() {
+async function obtenerMetricasCxp(ubicacion = null) {
+  const params = [];
+  const filtroUbic = ubicacion ? (params.push(ubicacion), `AND c.fk_ubicacion_destino = $1`) : '';
   const { rows } = await db.query(
     `SELECT
        COUNT(*) FILTER (WHERE saldo > 0)::int AS compras_pendientes,
@@ -47,13 +54,17 @@ async function obtenerMetricasCxp() {
        FROM compras c
        LEFT JOIN pagos_compras pc ON pc.fk_compra = c.id_compra
        WHERE c.estado_compra = 'completada'
+       ${filtroUbic}
        GROUP BY c.id_compra, c.total_base
-     ) t`
+     ) t`,
+    params
   );
   return rows[0];
 }
 
-async function obtenerStockPorUbicacion() {
+async function obtenerStockPorUbicacion(ubicacion = null) {
+  const params = [];
+  const filtroUbic = ubicacion ? (params.push(ubicacion), `WHERE ub.id_ubicacion = $1`) : '';
   const { rows } = await db.query(
     `SELECT
        ub.id_ubicacion,
@@ -71,12 +82,16 @@ async function obtenerStockPorUbicacion() {
          0
        ) AS stock_total_unidades
      FROM ubicaciones ub
-     ORDER BY ub.id_ubicacion ASC`
+     ${filtroUbic}
+     ORDER BY ub.id_ubicacion ASC`,
+    params
   );
   return rows;
 }
 
-async function obtenerVariantesStockBajo() {
+async function obtenerVariantesStockBajo(ubicacion = null) {
+  const params = [];
+  const joinUbic = ubicacion ? (params.push(ubicacion), `AND s.fk_ubicacion = $1`) : '';
   const { rows } = await db.query(
     `SELECT
        v.id_variante,
@@ -89,20 +104,25 @@ async function obtenerVariantesStockBajo() {
        COALESCE(SUM(s.cantidad), 0)::int AS stock_total
      FROM producto_variantes v
      JOIN productos p ON p.codigo = v.fk_producto
-     LEFT JOIN stock s ON s.fk_variante = v.id_variante
+     LEFT JOIN stock s ON s.fk_variante = v.id_variante ${joinUbic}
      WHERE v.estado_variante = 'A' AND p.estado_prod = 'A'
      GROUP BY v.id_variante, v.fk_producto, p.nombre, v.cilindrada, v.color, v.anio_modelo, v.stock_minimo
      HAVING COALESCE(SUM(s.cantidad), 0) <= v.stock_minimo
-     ORDER BY stock_total ASC, p.nombre ASC`
+     ORDER BY stock_total ASC, p.nombre ASC`,
+    params
   );
   return rows;
 }
 
-async function obtenerPendientesIdentificar() {
+async function obtenerPendientesIdentificar(ubicacion = null) {
+  const params = [];
+  const filtroUbic = ubicacion ? (params.push(ubicacion), `AND fk_ubicacion = $1`) : '';
   const { rows } = await db.query(
     `SELECT COUNT(*)::int AS total
      FROM unidades_motos
-     WHERE serial IS NULL AND NOT vendida`
+     WHERE serial IS NULL AND NOT vendida
+     ${filtroUbic}`,
+    params
   );
   return rows[0]?.total || 0;
 }

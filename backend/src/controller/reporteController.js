@@ -19,10 +19,14 @@ async function ventas(req, res, next) {
 
 async function cobranzas(req, res, next) {
   try {
-    const data = await reporteService.cobranzas({
-      desde: req.query.desde || null,
-      hasta: req.query.hasta || null
-    });
+    const data = await reporteService.cobranzas(
+      {
+        desde: req.query.desde || null,
+        hasta: req.query.hasta || null,
+        ubicacion: req.query.ubicacion || null
+      },
+      req.usuario
+    );
     return ok(res, data, 'Reporte de cobranzas generado');
   } catch (err) {
     return next(err);
@@ -57,6 +61,22 @@ async function valorInventario(req, res, next) {
   }
 }
 
+async function resumenSucursales(req, res, next) {
+  try {
+    const data = await reporteService.resumenSucursales(
+      {
+        desde: req.query.desde || null,
+        hasta: req.query.hasta || null,
+        ubicacion: req.query.ubicacion || null
+      },
+      req.usuario
+    );
+    return ok(res, data, 'Resumen por sucursal generado');
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function historialMoto(req, res, next) {
   try {
     const data = await reporteService.historialMoto(decodeURIComponent(req.params.serial));
@@ -71,5 +91,6 @@ module.exports = {
   cobranzas,
   rentabilidad,
   valorInventario,
+  resumenSucursales,
   historialMoto
 };

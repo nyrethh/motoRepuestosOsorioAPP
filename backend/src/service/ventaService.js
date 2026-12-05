@@ -8,6 +8,7 @@ const auditoriaHelper = require('../utils/auditoriaHelper');
 const { siguienteNumero, normalizarSerial, normalizarSeriales, redondear } = require('../utils/numeracion');
 const { validarYCalcularPago } = require('../utils/moneda');
 const { resolverUbicacionOrigen } = require('../middleware/ubicacion');
+const { esPaginado, parsearPaginacion } = require('../utils/paginacion');
 const { AppError } = require('../middleware/errores');
 
 const MONEDAS_BASE = ['USD', 'VES', 'COP'];
@@ -16,6 +17,9 @@ async function listar(filtros = {}, actor = null) {
   const filtrosAplicados = { ...filtros };
   if (actor?.fk_ubicacion && !filtrosAplicados.ubicacion) {
     filtrosAplicados.ubicacion = actor.fk_ubicacion;
+  }
+  if (esPaginado(filtrosAplicados)) {
+    Object.assign(filtrosAplicados, parsearPaginacion(filtrosAplicados, { page: 1, limit: 25, maxLimit: 200 }));
   }
   return ventaRepository.listar(filtrosAplicados);
 }

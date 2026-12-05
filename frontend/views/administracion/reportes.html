@@ -1,8 +1,44 @@
 <div class="heading">
   <div>
     <h1>Reportes</h1>
-    <p>Valoración de inventario por sede, ventas, cobranzas multimoneda y rentabilidad por producto.</p>
+    <p id="rep-subtitulo">Valoración de inventario por sede, ventas, cobranzas multimoneda y rentabilidad por producto.</p>
   </div>
+</div>
+
+<section class="panel" style="margin-bottom:18px;padding:14px 16px">
+  <div id="rep-sucursal-selector-wrap" hidden style="margin-bottom:12px">
+    <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em">
+      Sucursal a consultar
+    </div>
+    <div class="rep-branch-pills" id="rep-branch-pills"></div>
+  </div>
+
+  <div id="rep-sucursal-fija" hidden style="margin-bottom:12px">
+    <span class="badge" id="rep-sucursal-fija-label"></span>
+  </div>
+
+  <div class="rep-filters-row">
+    <label class="rep-date-field">
+      <span>Desde</span>
+      <input type="date" id="rep-desde">
+    </label>
+    <label class="rep-date-field">
+      <span>Hasta</span>
+      <input type="date" id="rep-hasta">
+    </label>
+    <div class="rep-date-actions">
+      <button type="button" class="button small" id="rep-btn-filtrar">Aplicar</button>
+      <button type="button" class="button secondary small" id="rep-btn-limpiar">Limpiar</button>
+    </div>
+  </div>
+</section>
+
+<div id="rep-branch-banner" class="rep-branch-banner" hidden>
+  <div>
+    <strong id="rep-branch-banner-title">Viendo reporte individual</strong>
+    <span id="rep-branch-banner-note" class="caption" style="margin-left:8px"></span>
+  </div>
+  <button type="button" class="button secondary small" id="rep-btn-ver-todas">← Ver todas las sucursales</button>
 </div>
 
 <div class="stats" style="margin-bottom:20px">
@@ -19,7 +55,7 @@
   <div class="stat">
     <div class="stat-top"><span>Ingresos acumulados</span><span class="stat-icon">¤</span></div>
     <div class="stat-number" id="rep-kpi-ingresos">USD 0,00</div>
-    <div class="stat-note">Ventas completadas</div>
+    <div class="stat-note" id="rep-kpi-ventas-cant">Ventas completadas</div>
   </div>
   <div class="stat">
     <div class="stat-top"><span>Utilidad estimada</span><span class="stat-icon">✓</span></div>
@@ -29,30 +65,66 @@
 </div>
 
 <div class="tabs-bar" id="rep-tabs">
+  <button type="button" class="tab-btn" data-tab="sucursales" id="rep-tab-sucursales" hidden>Por sucursal</button>
   <button type="button" class="tab-btn active" data-tab="inventario">Valor de inventario</button>
   <button type="button" class="tab-btn" data-tab="ventas">Ventas y cobranzas</button>
   <button type="button" class="tab-btn" data-tab="rentabilidad">Rentabilidad</button>
 </div>
 
-<section class="panel" id="rep-panel-inventario">
+<section class="panel" id="rep-panel-sucursales" hidden>
   <div class="panel-head">
     <div>
-      <h2>Valor del inventario por ubicación</h2>
-      <p class="caption">Existencias valoradas al costo y al precio de venta base.</p>
+      <h2>Resumen individual por sucursal</h2>
+      <p class="caption">Selecciona cualquier sucursal para explorar en detalle su inventario, ventas, cobranzas y rentabilidad.</p>
     </div>
-    <button type="button" class="button secondary small" id="rep-csv-inv">↓ Exportar CSV</button>
+    <button type="button" class="button secondary small" id="rep-csv-suc">↓ Exportar CSV</button>
   </div>
-  <div class="table-wrap">
-    <table data-mobile-ready>
-      <thead>
-        <tr><th>Ubicación</th><th>Unidades</th><th>Valor costo</th><th>Valor venta</th></tr>
-      </thead>
-      <tbody id="rep-tbody-inv">
-        <tr><td colspan="4" class="empty">Cargando…</td></tr>
-      </tbody>
-    </table>
+  <div class="rep-branch-grid" id="rep-branch-cards">
+    <div class="empty">Cargando sucursales…</div>
   </div>
 </section>
+
+<div id="rep-panel-inventario">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Valor del inventario por ubicación</h2>
+        <p class="caption">Existencias valoradas al costo y al precio de venta base.</p>
+      </div>
+      <button type="button" class="button secondary small" id="rep-csv-inv">↓ Exportar CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table data-mobile-ready>
+        <thead>
+          <tr><th>Ubicación</th><th>Unidades</th><th>Valor costo</th><th>Valor venta</th></tr>
+        </thead>
+        <tbody id="rep-tbody-inv">
+          <tr><td colspan="4" class="empty">Cargando…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <div class="panel-head">
+      <div>
+        <h2>Detalle de existencias</h2>
+        <p class="caption">Productos con stock disponible en la selección actual.</p>
+      </div>
+      <button type="button" class="button secondary small" id="rep-csv-inv-det">↓ Exportar CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table data-mobile-ready>
+        <thead>
+          <tr><th>Ubicación</th><th>Producto</th><th>Variante</th><th>Stock</th><th>Costo unit.</th><th>Valor costo</th></tr>
+        </thead>
+        <tbody id="rep-tbody-inv-det">
+          <tr><td colspan="6" class="empty">Cargando…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 
 <div id="rep-panel-ventas" hidden>
   <div class="grid" style="margin-top:0">
@@ -96,6 +168,26 @@
       </div>
     </section>
   </div>
+
+  <section class="panel" style="margin-top:16px">
+    <div class="panel-head">
+      <div>
+        <h2>Ventas por vendedor</h2>
+        <p class="caption">Desempeño por usuario en la selección actual.</p>
+      </div>
+      <button type="button" class="button secondary small" id="rep-csv-vend">↓ Exportar CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table data-mobile-ready>
+        <thead>
+          <tr><th>Vendedor</th><th>Usuario</th><th>Ventas</th><th>Total USD</th></tr>
+        </thead>
+        <tbody id="rep-tbody-vend">
+          <tr><td colspan="4" class="empty">Cargando…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <section class="panel" id="rep-panel-rentabilidad" hidden>

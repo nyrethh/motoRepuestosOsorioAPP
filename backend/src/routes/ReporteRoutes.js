@@ -12,6 +12,7 @@ router.get('/ventas', reporteController.ventas);
 router.get('/cobranzas', reporteController.cobranzas);
 router.get('/rentabilidad', reporteController.rentabilidad);
 router.get('/valor-inventario', reporteController.valorInventario);
+router.get('/sucursales', reporteController.resumenSucursales);
 router.get('/moto/:serial', reporteController.historialMoto);
 
 module.exports = router;

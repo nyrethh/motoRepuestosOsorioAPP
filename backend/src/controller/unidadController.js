@@ -1,5 +1,5 @@
 const unidadService = require('../service/unidadService');
-const { ok } = require('../utils/respuesta');
+const { ok, okPaginado } = require('../utils/respuesta');
 const { obtenerIp } = require('../utils/auditoriaHelper');
 
 async function listarStock(req, res, next) {
@@ -28,11 +28,13 @@ async function listarUnidades(req, res, next) {
         fk_producto: req.query.fk_producto || null,
         vendida: req.query.vendida,
         pendiente: req.query.pendiente,
-        busqueda: req.query.busqueda || null
+        busqueda: req.query.busqueda || null,
+        page: req.query.page,
+        limit: req.query.limit
       },
       req.usuario
     );
-    return ok(res, data, 'Unidades listadas correctamente');
+    return okPaginado(res, data, 'Unidades listadas correctamente');
   } catch (err) {
     return next(err);
   }

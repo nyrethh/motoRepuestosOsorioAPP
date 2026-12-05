@@ -6,8 +6,12 @@ globalThis.VistaSeriales = (function () {
 
     const puedeIdentificar = tienePermiso('inventario.identificar');
 
+    const pagState = { page: 1, limit: 25 };
+    let serDebounce = null;
+    const pagWrap = $('#ser-pag', main);
+
     const [unidRes, pendRes, ubicRes] = await Promise.all([
-      ErpApi.get('/inventario/unidades?vendida=false').catch(() => ({ data: [] })),
+      ErpApi.get(`/inventario/unidades?vendida=false&page=1&limit=${pagState.limit}`).catch(() => ({ data: [] })),
       ErpApi.get('/inventario/pendientes').catch(() => ({ data: [] })),
       ErpApi.get('/ubicaciones').catch(() => ({ data: [] }))
     ]);
@@ -17,7 +21,7 @@ globalThis.VistaSeriales = (function () {
     const ubicaciones = ubicRes.data || [];
     let unidadesFiltradas = unidadesBase;
 
-    $('#count-unidades', main).textContent = num(unidadesBase.length);
+    $('#count-unidades', main).textContent = num(unidRes.paginacion?.total ?? unidadesBase.length);
 
     // Poblar selector de ubicaciones
     const ubicFija = S?.user?.fk_ubicacion || null;
@@ -169,26 +173,49 @@ globalThis.VistaSeriales = (function () {
       });
     };
 
-    const aplicarFiltrosUnidades = () => {
-      const q = ($('#ser-q', main)?.value || '').trim().toLowerCase();
-      const ubi = $('#ser-ubicacion', main)?.value || '';
-      const lista = unidadesBase.filter((u) => {
-        if (ubi && u.fk_ubicacion !== ubi) return false;
-        if (q) {
-          const hay = [u.serial, u.producto_nombre, u.fk_producto, u.cilindrada, u.color, u.ubicacion_nombre]
-            .join(' ')
-            .toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
+    const cargarUnidadesPaginadas = async () => {
+      const qs = new URLSearchParams({
+        vendida: 'false',
+        page: String(pagState.page),
+        limit: String(pagState.limit)
       });
-      pintarUnidades(lista);
+      const q = ($('#ser-q', main)?.value || '').trim();
+      const ubi = $('#ser-ubicacion', main)?.value || '';
+      if (q) qs.set('busqueda', q);
+      if (ubi) qs.set('ubicacion', ubi);
+      try {
+        const r = await ErpApi.get('/inventario/unidades?' + qs.toString());
+        const lista = r.data || [];
+        $('#count-unidades', main).textContent = num(r.paginacion?.total ?? lista.length);
+        pintarUnidades(lista);
+        ErpPaginacion.render(pagWrap, r.paginacion, ({ page, limit }) => {
+          pagState.page = page;
+          pagState.limit = limit;
+          cargarUnidadesPaginadas();
+        });
+      } catch (err) {
+        toast(err.message, true);
+      }
     };
 
     pintarUnidades(unidadesBase);
+    ErpPaginacion.render(pagWrap, unidRes.paginacion, ({ page, limit }) => {
+      pagState.page = page;
+      pagState.limit = limit;
+      cargarUnidadesPaginadas();
+    });
 
-    $('#ser-q', main).addEventListener('input', aplicarFiltrosUnidades);
-    $('#ser-ubicacion', main).addEventListener('change', aplicarFiltrosUnidades);
+    $('#ser-q', main).addEventListener('input', () => {
+      clearTimeout(serDebounce);
+      serDebounce = setTimeout(() => {
+        pagState.page = 1;
+        cargarUnidadesPaginadas();
+      }, 250);
+    });
+    $('#ser-ubicacion', main).addEventListener('change', () => {
+      pagState.page = 1;
+      cargarUnidadesPaginadas();
+    });
 
     $('#btn-csv-seriales', main).onclick = () => {
       exportCSV(

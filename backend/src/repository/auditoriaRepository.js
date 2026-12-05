@@ -1,6 +1,7 @@
 const db = require('../database/db');
+const { extraerPaginacion } = require('../utils/paginacion');
 
-async function listar({ tabla = null, operacion = null, fk_usuario = null, desde = null, hasta = null, limit = 100, offset = 0 } = {}) {
+async function listar({ tabla = null, operacion = null, fk_usuario = null, desde = null, hasta = null, page = 1, limit = 25, offset = 0 } = {}) {
   const filtros = [];
   const params = [];
 
@@ -31,6 +32,7 @@ async function listar({ tabla = null, operacion = null, fk_usuario = null, desde
   const { rows } = await db.query(
     `SELECT
        a.*,
+       COUNT(*) OVER()::int AS _total_count,
        u.usuario AS usuario_login,
        COALESCE(u.nombre || ' ' || u.apellidos, 'Sistema') AS usuario_nombre
      FROM auditoria_listado() a
@@ -40,7 +42,7 @@ async function listar({ tabla = null, operacion = null, fk_usuario = null, desde
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
-  return rows;
+  return extraerPaginacion(rows, { page: page || 1, limit });
 }
 
 async function obtenerPorId(idAuditoria) {

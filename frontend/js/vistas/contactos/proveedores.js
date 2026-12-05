@@ -16,7 +16,6 @@ globalThis.VistaProveedores = (function () {
     let proveedoresFiltrados = proveedoresBase;
 
     const pintar = (lista) => {
-      proveedoresFiltrados = lista;
       const tb = $('#tbody-proveedores', main);
       if (!tb) return;
       tb.innerHTML =
@@ -49,6 +48,8 @@ globalThis.VistaProveedores = (function () {
       });
     };
 
+    const pagProveedores = ErpPaginacion.crearPaginadorLocal($('#prov-pag', main), pintar, { limit: 10 });
+
     const aplicarFiltros = () => {
       const q = ($('#prov-q', main)?.value || '').trim().toLowerCase();
       const estado = $('#prov-estado', main)?.value || '';
@@ -62,7 +63,8 @@ globalThis.VistaProveedores = (function () {
         }
         return true;
       });
-      pintar(lista);
+      proveedoresFiltrados = lista;
+      pagProveedores.setLista(lista);
     };
 
     aplicarFiltros();

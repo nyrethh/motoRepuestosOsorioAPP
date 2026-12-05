@@ -44,7 +44,8 @@ globalThis.VistaRoles = (function () {
       });
     };
 
-    pintar(rolesBase);
+    const pagRoles = ErpPaginacion.crearPaginadorLocal($('#rol-pag', main), pintar, { limit: 10 });
+    pagRoles.setLista(rolesBase);
 
     $('#rol-q', main).addEventListener('input', (e) => {
       const q = e.target.value.trim().toLowerCase();
@@ -53,7 +54,7 @@ globalThis.VistaRoles = (function () {
         : rolesBase.filter((r) =>
             [r.nombre, r.descripcion].join(' ').toLowerCase().includes(q)
           );
-      pintar(lista);
+      pagRoles.setLista(lista);
     });
 
     if (btnNuevo && puedeCrear) {

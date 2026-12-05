@@ -3,13 +3,14 @@ const { parsearPaginacion } = require('../utils/paginacion');
 const { AppError } = require('../middleware/errores');
 
 async function listar(query = {}) {
-  const { limit, offset } = parsearPaginacion(query, { page: 1, limit: 100, maxLimit: 500 });
+  const { page, limit, offset } = parsearPaginacion(query, { page: 1, limit: 25, maxLimit: 500 });
   return auditoriaRepository.listar({
     tabla: query.tabla || null,
     operacion: query.operacion || null,
     fk_usuario: query.fk_usuario || null,
     desde: query.desde || null,
     hasta: query.hasta || null,
+    page,
     limit,
     offset
   });

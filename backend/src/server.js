@@ -2,6 +2,7 @@ const path = require('path');
 const express = require('express');
 const config = require('./config/environment');
 const db = require('./database/db');
+const { asegurarPermisosSistema } = require('./database/permisosBootstrap');
 const { manejadorErrores, rutaNoEncontrada } = require('./middleware/errores');
 const { verificarToken } = require('./middleware/auth');
 const { requerirPermiso, requerirAlgunPermiso } = require('./middleware/permisos');
@@ -92,6 +93,9 @@ app.get('*', (req, res) => {
 app.use(manejadorErrores);
 
 function iniciar() {
+  asegurarPermisosSistema().catch((err) => {
+    console.error('[ERP] No se pudieron sincronizar permisos adicionales:', err.message);
+  });
   return app.listen(config.port, () => {
     console.log(`[ERP] Moto Repuestos Osorio escuchando en http://localhost:${config.port}`);
   });

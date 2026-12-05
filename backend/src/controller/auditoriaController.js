@@ -1,10 +1,10 @@
 const auditoriaService = require('../service/auditoriaService');
-const { ok } = require('../utils/respuesta');
+const { ok, okPaginado } = require('../utils/respuesta');
 
 async function listar(req, res, next) {
   try {
     const data = await auditoriaService.listar(req.query);
-    return ok(res, data, 'Auditoría listada correctamente');
+    return okPaginado(res, data, 'Auditoría listada correctamente');
   } catch (err) {
     return next(err);
   }

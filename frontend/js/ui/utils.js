@@ -39,7 +39,7 @@
     const el = $('#toast');
     if (!el) return;
     el.textContent = msg;
-    el.style.background = esError ? '#991b1b' : '#153b32';
+    el.style.background = esError ? '#991b1b' : '#162238';
     el.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
@@ -134,4 +134,7 @@
   globalThis.closeModal = closeModal;
   globalThis.exportCSV = exportCSV;
   globalThis.loadView = loadView;
+  globalThis.formatVarianteDesc = formatVarianteDesc;
+  globalThis.formatTipoDoc = formatTipoDoc;
+  globalThis.opcionesTipoDocHtml = opcionesTipoDocHtml;
 })();

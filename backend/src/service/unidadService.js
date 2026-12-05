@@ -2,6 +2,7 @@ const db = require('../database/db');
 const unidadRepository = require('../repository/unidadRepository');
 const auditoriaHelper = require('../utils/auditoriaHelper');
 const { normalizarSerial, normalizarSeriales } = require('../utils/numeracion');
+const { esPaginado, parsearPaginacion } = require('../utils/paginacion');
 const { AppError } = require('../middleware/errores');
 
 async function listarStock(filtros = {}, actor = null) {
@@ -15,8 +16,10 @@ async function listarStock(filtros = {}, actor = null) {
 
 async function listarUnidades(filtros = {}, actor = null) {
   const ubicacion = actor?.fk_ubicacion || filtros.ubicacion || null;
+  const pag = esPaginado(filtros) ? parsearPaginacion(filtros, { page: 1, limit: 25, maxLimit: 200 }) : {};
   return unidadRepository.listarUnidades({
     ...filtros,
+    ...pag,
     ubicacion
   });
 }

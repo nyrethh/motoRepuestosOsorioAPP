@@ -14,11 +14,11 @@ async function obtenerResumen(actor = null, ubicacionQuery = null) {
     topProductosMes
   ] = await Promise.all([
     dashboardRepository.obtenerMetricasVentas(ubicacion),
-    dashboardRepository.obtenerMetricasCxc(),
-    dashboardRepository.obtenerMetricasCxp(),
-    dashboardRepository.obtenerStockPorUbicacion(),
-    dashboardRepository.obtenerVariantesStockBajo(),
-    dashboardRepository.obtenerPendientesIdentificar(),
+    dashboardRepository.obtenerMetricasCxc(ubicacion),
+    dashboardRepository.obtenerMetricasCxp(ubicacion),
+    dashboardRepository.obtenerStockPorUbicacion(ubicacion),
+    dashboardRepository.obtenerVariantesStockBajo(ubicacion),
+    dashboardRepository.obtenerPendientesIdentificar(ubicacion),
     dashboardRepository.obtenerUltimasVentas(ubicacion),
     dashboardRepository.obtenerTopProductosMes(ubicacion)
   ]);

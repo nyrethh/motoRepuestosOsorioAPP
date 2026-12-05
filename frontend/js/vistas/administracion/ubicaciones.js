@@ -19,28 +19,35 @@ globalThis.VistaUbicaciones = (function () {
     $('#ubi-kpi-motos', main).textContent = num(totalMotos);
     $('#ubi-kpi-stock', main).textContent = `Stock total: ${num(totalStock)} unidades`;
 
-    $('#tbody-ubicaciones', main).innerHTML =
-      ubicaciones
-        .map(
-          (u) => `
-        <tr>
-          <td data-label="ID"><strong>${esc(u.id_ubicacion)}</strong></td>
-          <td data-label="Nombre">${esc(u.nombre)}</td>
-          <td data-label="Motos disp."><span class="badge">${num(u.motos_disponibles)}</span></td>
-          <td data-label="Stock total"><strong>${num(u.stock_total)}</strong></td>
-          <td data-label="Acciones">
-            ${puedeEditar ? `<button type="button" class="button secondary small" data-edit-ubi="${esc(u.id_ubicacion)}">Editar</button>` : '—'}
-          </td>
-        </tr>`
-        )
-        .join('') || '<tr><td colspan="5" class="empty">Sin ubicaciones registradas.</td></tr>';
+    const pintar = (lista) => {
+      const tb = $('#tbody-ubicaciones', main);
+      if (!tb) return;
+      tb.innerHTML =
+        lista
+          .map(
+            (u) => `
+          <tr>
+            <td data-label="ID"><strong>${esc(u.id_ubicacion)}</strong></td>
+            <td data-label="Nombre">${esc(u.nombre)}</td>
+            <td data-label="Motos disp."><span class="badge">${num(u.motos_disponibles)}</span></td>
+            <td data-label="Stock total"><strong>${num(u.stock_total)}</strong></td>
+            <td data-label="Acciones">
+              ${puedeEditar ? `<button type="button" class="button secondary small" data-edit-ubi="${esc(u.id_ubicacion)}">Editar</button>` : '—'}
+            </td>
+          </tr>`
+          )
+          .join('') || '<tr><td colspan="5" class="empty">Sin ubicaciones registradas.</td></tr>';
 
-    if (puedeEditar) {
-      main.querySelectorAll('[data-edit-ubi]').forEach((b) => {
-        b.onclick = () =>
-          abrirModalUbicacion(ubicaciones.find((u) => u.id_ubicacion === b.dataset.editUbi));
-      });
-    }
+      if (puedeEditar) {
+        tb.querySelectorAll('[data-edit-ubi]').forEach((b) => {
+          b.onclick = () =>
+            abrirModalUbicacion(ubicaciones.find((u) => u.id_ubicacion === b.dataset.editUbi));
+        });
+      }
+    };
+
+    const pagUbicaciones = ErpPaginacion.crearPaginadorLocal($('#ubi-pag', main), pintar, { limit: 10 });
+    pagUbicaciones.setLista(ubicaciones);
 
     if (btnNueva && puedeCrear) {
       btnNueva.onclick = () => abrirModalUbicacion(null);

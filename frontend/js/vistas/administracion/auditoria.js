@@ -6,8 +6,9 @@ globalThis.VistaAuditoria = (function () {
     const html = await loadView('/views/administracion/auditoria.html');
     main.innerHTML = html;
 
-    const res = await ErpApi.get('/auditoria?limit=100');
-    let registrosActuales = res.data || [];
+    const pagState = { page: 1, limit: 25 };
+    let registrosActuales = [];
+    const pagWrap = $('#aud-pag', main);
 
     const pintar = (lista) => {
       registrosActuales = lista;
@@ -49,7 +50,7 @@ globalThis.VistaAuditoria = (function () {
     };
 
     const cargarFiltrado = async () => {
-      const qs = new URLSearchParams({ limit: '100' });
+      const qs = new URLSearchParams({ page: String(pagState.page), limit: String(pagState.limit) });
       const tabla = $('#aud-tabla', main)?.value.trim();
       const op = $('#aud-op', main)?.value;
       if (tabla) qs.set('tabla', tabla);
@@ -57,18 +58,29 @@ globalThis.VistaAuditoria = (function () {
       try {
         const r = await ErpApi.get('/auditoria?' + qs.toString());
         pintar(r.data || []);
+        ErpPaginacion.render(pagWrap, r.paginacion, ({ page, limit }) => {
+          pagState.page = page;
+          pagState.limit = limit;
+          cargarFiltrado();
+        });
       } catch (err) {
         toast(err.message, true);
       }
     };
 
-    pintar(registrosActuales);
+    await cargarFiltrado();
 
     $('#aud-tabla', main).addEventListener('input', () => {
       clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(cargarFiltrado, 250);
+      debounceTimer = setTimeout(() => {
+        pagState.page = 1;
+        cargarFiltrado();
+      }, 250);
     });
-    $('#aud-op', main).addEventListener('change', cargarFiltrado);
+    $('#aud-op', main).addEventListener('change', () => {
+      pagState.page = 1;
+      cargarFiltrado();
+    });
 
     $('#aud-csv', main).onclick = () =>
       exportCSV(

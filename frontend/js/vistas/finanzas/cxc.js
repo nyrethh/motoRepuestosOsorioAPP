@@ -10,14 +10,13 @@ globalThis.VistaCxC = (function () {
     const res = await ErpApi.get('/cxc?estado=pendiente');
     let filas = res.data || [];
 
-    const pintar = (lista) => {
-      filas = lista;
-      const sumSaldo = lista.reduce((a, f) => a + Number(f.saldo_base || 0), 0);
-      const sumAbonado = lista.reduce((a, f) => a + Number(f.abonado_base || 0), 0);
-      const sumTotal = lista.reduce((a, f) => a + Number(f.total_base || 0), 0);
+    const pintar = (lista, totalFiltrado = lista) => {
+      const sumSaldo = totalFiltrado.reduce((a, f) => a + Number(f.saldo_base || 0), 0);
+      const sumAbonado = totalFiltrado.reduce((a, f) => a + Number(f.abonado_base || 0), 0);
+      const sumTotal = totalFiltrado.reduce((a, f) => a + Number(f.total_base || 0), 0);
 
       $('#cxc-kpi-saldo', main).textContent = money(sumSaldo);
-      $('#cxc-kpi-count', main).textContent = `${num(lista.length)} factura(s) en vista`;
+      $('#cxc-kpi-count', main).textContent = `${num(totalFiltrado.length)} factura(s) en vista`;
       $('#cxc-kpi-abonado', main).textContent = money(sumAbonado);
       $('#cxc-kpi-total', main).textContent = `Sobre ${money(sumTotal)} facturados`;
 
@@ -59,19 +58,22 @@ globalThis.VistaCxC = (function () {
       });
     };
 
+    const pagCxc = ErpPaginacion.crearPaginadorLocal($('#cxc-pag', main), pintar, { limit: 10 });
+
     const cargarFiltrado = async () => {
       const qs = new URLSearchParams({ estado: $('#cxc-estado', main).value });
       const q = $('#cxc-q', main).value.trim();
       if (q) qs.set('busqueda', q);
       try {
         const r = await ErpApi.get('/cxc?' + qs.toString());
-        pintar(r.data || []);
+        filas = r.data || [];
+        pagCxc.setLista(filas);
       } catch (err) {
         toast(err.message, true);
       }
     };
 
-    pintar(filas);
+    pagCxc.setLista(filas);
 
     $('#cxc-q', main).addEventListener('input', () => {
       clearTimeout(debounceTimer);

@@ -57,7 +57,6 @@ globalThis.VistaProductos = (function () {
     activarTab(tabActiva);
 
     const pintarProductos = (lista) => {
-      productosFiltrados = lista;
       const tb = $('#tbody-productos', main);
       if (!tb) return;
       tb.innerHTML =
@@ -108,7 +107,6 @@ globalThis.VistaProductos = (function () {
     };
 
     const pintarVariantes = (lista) => {
-      variantesFiltradas = lista;
       const tb = $('#tbody-variantes', main);
       if (!tb) return;
       tb.innerHTML =
@@ -174,6 +172,9 @@ globalThis.VistaProductos = (function () {
       });
     };
 
+    const pagProductos = ErpPaginacion.crearPaginadorLocal($('#prod-pag', main), pintarProductos, { limit: 10 });
+    const pagVariantes = ErpPaginacion.crearPaginadorLocal($('#var-pag', main), pintarVariantes, { limit: 10 });
+
     const aplicarFiltrosProductos = () => {
       const q = ($('#prod-q', main)?.value || '').trim().toLowerCase();
       const tipo = $('#prod-tipo', main)?.value || '';
@@ -191,7 +192,8 @@ globalThis.VistaProductos = (function () {
         }
         return true;
       });
-      pintarProductos(lista);
+      productosFiltrados = lista;
+      pagProductos.setLista(lista);
     };
 
     const aplicarFiltrosVariantes = () => {
@@ -207,7 +209,8 @@ globalThis.VistaProductos = (function () {
         }
         return true;
       });
-      pintarVariantes(lista);
+      variantesFiltradas = lista;
+      pagVariantes.setLista(lista);
     };
 
     const pintarCategorias = (lista) => {
@@ -262,6 +265,8 @@ globalThis.VistaProductos = (function () {
       });
     };
 
+    const pagCategorias = ErpPaginacion.crearPaginadorLocal($('#cat-pag', main), pintarCategorias, { limit: 10 });
+
     const aplicarFiltrosCategorias = () => {
       const q = ($('#cat-q', main)?.value || '').trim().toLowerCase();
       const estado = $('#cat-estado', main)?.value || '';
@@ -273,7 +278,7 @@ globalThis.VistaProductos = (function () {
         }
         return true;
       });
-      pintarCategorias(lista);
+      pagCategorias.setLista(lista);
     };
 
     aplicarFiltrosProductos();

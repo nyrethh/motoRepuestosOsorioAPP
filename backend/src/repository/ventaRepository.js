@@ -1,6 +1,18 @@
 const db = require('../database/db');
+const { extraerPaginacion } = require('../utils/paginacion');
 
-async function listar({ desde = null, hasta = null, fk_cliente = null, ubicacion = null, estado = null, tipo_pago = null, busqueda = null } = {}) {
+async function listar({
+  desde = null,
+  hasta = null,
+  fk_cliente = null,
+  ubicacion = null,
+  estado = null,
+  tipo_pago = null,
+  busqueda = null,
+  page = null,
+  limit = null,
+  offset = 0
+} = {}) {
   const filtros = [];
   const params = [];
 
@@ -36,9 +48,16 @@ async function listar({ desde = null, hasta = null, fk_cliente = null, ubicacion
   }
 
   const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
+  const paginado = limit !== null && limit !== undefined;
+  let limitClause = '';
+  if (paginado) {
+    params.push(limit, offset);
+    limitClause = `LIMIT $${params.length - 1} OFFSET $${params.length}`;
+  }
   const { rows } = await db.query(
     `SELECT
        v.*,
+       ${paginado ? 'COUNT(*) OVER()::int AS _total_count,' : ''}
        c.nombre || ' ' || c.apellidos AS cliente_nombre,
        c.numero_documento AS cliente_documento,
        u.usuario AS usuario_login,
@@ -64,10 +83,11 @@ async function listar({ desde = null, hasta = null, fk_cliente = null, ubicacion
      JOIN ubicaciones ub ON ub.id_ubicacion = v.fk_ubicacion_origen
      LEFT JOIN facturas f ON f.fk_venta = v.id_venta
      ${where}
-     ORDER BY v.fecha DESC, v.id_venta DESC`,
+     ORDER BY v.fecha DESC, v.id_venta DESC
+     ${limitClause}`,
     params
   );
-  return rows;
+  return paginado ? extraerPaginacion(rows, { page: page || 1, limit }) : rows;
 }
 
 async function obtenerPorId(idVenta, client = null) {

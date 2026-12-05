@@ -81,6 +81,7 @@ INSERT INTO permisos (nombre, descripcion) VALUES
 
     -- Reportes y Auditoría
     ('reportes.ver',           'Consultar reportes gerenciales y trazabilidad'),
+    ('reportes.sucursales',    'Consultar reportes de todas las sucursales de forma individual o consolidada'),
     ('auditoria.ver',          'Consultar registro de auditoría del sistema')
 ON CONFLICT (nombre) DO NOTHING;
 

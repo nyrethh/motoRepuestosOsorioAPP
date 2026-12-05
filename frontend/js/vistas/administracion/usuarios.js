@@ -62,6 +62,8 @@ globalThis.VistaUsuarios = (function () {
       });
     };
 
+    const pagUsuarios = ErpPaginacion.crearPaginadorLocal($('#usu-pag', main), pintar, { limit: 10 });
+
     const aplicarFiltros = () => {
       const q = ($('#usu-q', main)?.value || '').trim().toLowerCase();
       const idRol = $('#usu-rol', main)?.value || '';
@@ -78,7 +80,7 @@ globalThis.VistaUsuarios = (function () {
         }
         return true;
       });
-      pintar(lista);
+      pagUsuarios.setLista(lista);
     };
 
     aplicarFiltros();
@@ -171,7 +173,7 @@ globalThis.VistaUsuarios = (function () {
         <!-- Bloque de permisos del rol con edición directa por checks -->
         <div class="user-perm-card">
           <div class="field-header-row" style="margin-bottom:8px">
-            <strong style="font-size:13px;color:#153b32">
+            <strong style="font-size:13px;color:#03369D">
               Permisos asignados (<span id="u-perm-count">0</span>)
             </strong>
             <div class="field-header-actions">
@@ -197,7 +199,7 @@ globalThis.VistaUsuarios = (function () {
 
             <!-- Cómo aplicar los cambios si el admin modificó los checks -->
             <div id="u-perm-save-mode" class="user-perm-mode" hidden>
-              <strong style="font-size:12px;color:#153b32">¿Cómo deseas guardar los permisos modificados?</strong>
+              <strong style="font-size:12px;color:#03369D">¿Cómo deseas guardar los permisos modificados?</strong>
               <div class="user-perm-radios">
                 ${
                   puedeCrearRol

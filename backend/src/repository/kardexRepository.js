@@ -1,6 +1,18 @@
 const db = require('../database/db');
+const { extraerPaginacion } = require('../utils/paginacion');
 
-async function listarMovimientos({ tipo = null, fk_variante = null, fk_producto = null, ubicacion = null, desde = null, hasta = null, busqueda = null, limit = 200, offset = 0 } = {}) {
+async function listarMovimientos({
+  tipo = null,
+  fk_variante = null,
+  fk_producto = null,
+  ubicacion = null,
+  desde = null,
+  hasta = null,
+  busqueda = null,
+  page = 1,
+  limit = 25,
+  offset = 0
+} = {}) {
   const filtros = [];
   const params = [];
 
@@ -41,6 +53,7 @@ async function listarMovimientos({ tipo = null, fk_variante = null, fk_producto 
   const { rows } = await db.query(
     `SELECT
        m.*,
+       COUNT(*) OVER()::int AS _total_count,
        v.fk_producto,
        v.cilindrada,
        v.color,
@@ -59,7 +72,7 @@ async function listarMovimientos({ tipo = null, fk_variante = null, fk_producto 
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
-  return rows;
+  return extraerPaginacion(rows, { page: page || 1, limit });
 }
 
 async function obtenerPorId(idMovimiento) {

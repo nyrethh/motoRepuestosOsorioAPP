@@ -12,8 +12,11 @@ globalThis.VistaVentas = (function () {
     const btnNueva = $('#btn-nueva-venta', main);
     if (btnNueva && puedeCrear) btnNueva.hidden = false;
 
+    const pagState = { page: 1, limit: 25 };
+    const pagWrap = $('#ventas-pag', main);
+
     const [ventasRes, ubicRes] = await Promise.all([
-      ErpApi.get('/ventas'),
+      ErpApi.get(`/ventas?page=1&limit=${pagState.limit}`),
       ErpApi.get('/ubicaciones')
     ]);
 
@@ -88,7 +91,10 @@ globalThis.VistaVentas = (function () {
     pintar(ventasActuales);
 
     const cargarFiltrado = async () => {
-      const qs = new URLSearchParams();
+      const qs = new URLSearchParams({
+        page: String(pagState.page),
+        limit: String(pagState.limit)
+      });
       const q = $('#filtro-ventas-q', main)?.value.trim();
       const ubi = $('#filtro-ventas-ubi', main)?.value;
       if (q) qs.set('busqueda', q);
@@ -96,16 +102,33 @@ globalThis.VistaVentas = (function () {
       try {
         const r = await ErpApi.get('/ventas?' + qs.toString());
         pintar(r.data || []);
+        ErpPaginacion.render(pagWrap, r.paginacion, ({ page, limit }) => {
+          pagState.page = page;
+          pagState.limit = limit;
+          cargarFiltrado();
+        });
       } catch (err) {
         toast(err.message, true);
       }
     };
 
+    ErpPaginacion.render(pagWrap, ventasRes.paginacion, ({ page, limit }) => {
+      pagState.page = page;
+      pagState.limit = limit;
+      cargarFiltrado();
+    });
+
     $('#filtro-ventas-q', main).addEventListener('input', () => {
       clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(cargarFiltrado, 220);
+      debounceTimer = setTimeout(() => {
+        pagState.page = 1;
+        cargarFiltrado();
+      }, 220);
     });
-    $('#filtro-ventas-ubi', main).addEventListener('change', cargarFiltrado);
+    $('#filtro-ventas-ubi', main).addEventListener('change', () => {
+      pagState.page = 1;
+      cargarFiltrado();
+    });
 
     $('#btn-csv-ventas', main).onclick = () => {
       exportCSV(

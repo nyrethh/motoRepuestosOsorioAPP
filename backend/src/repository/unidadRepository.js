@@ -1,4 +1,5 @@
 const db = require('../database/db');
+const { extraerPaginacion } = require('../utils/paginacion');
 
 async function listarStock({ ubicacion = null, fk_producto = null, busqueda = null, solo_bajo = false } = {}) {
   const filtros = [`v.estado_variante = 'A'`, `p.estado_prod = 'A'`];
@@ -67,7 +68,17 @@ async function listarStock({ ubicacion = null, fk_producto = null, busqueda = nu
   return rows;
 }
 
-async function listarUnidades({ ubicacion = null, fk_variante = null, fk_producto = null, vendida = null, pendiente = null, busqueda = null } = {}) {
+async function listarUnidades({
+  ubicacion = null,
+  fk_variante = null,
+  fk_producto = null,
+  vendida = null,
+  pendiente = null,
+  busqueda = null,
+  page = null,
+  limit = null,
+  offset = 0
+} = {}) {
   const filtros = [];
   const params = [];
 
@@ -98,9 +109,16 @@ async function listarUnidades({ ubicacion = null, fk_variante = null, fk_product
   }
 
   const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
+  const paginado = limit !== null && limit !== undefined;
+  let limitClause = '';
+  if (paginado) {
+    params.push(limit, offset);
+    limitClause = `LIMIT $${params.length - 1} OFFSET $${params.length}`;
+  }
   const { rows } = await db.query(
     `SELECT
        um.id_unidad,
+       ${paginado ? 'COUNT(*) OVER()::int AS _total_count,' : ''}
        um.fk_variante,
        um.serial,
        um.fk_ubicacion,
@@ -117,10 +135,11 @@ async function listarUnidades({ ubicacion = null, fk_variante = null, fk_product
      JOIN productos p ON p.codigo = v.fk_producto
      LEFT JOIN ubicaciones ub ON ub.id_ubicacion = um.fk_ubicacion
      ${where}
-     ORDER BY um.vendida ASC, um.id_unidad DESC`,
+     ORDER BY um.vendida ASC, um.id_unidad DESC
+     ${limitClause}`,
     params
   );
-  return rows;
+  return paginado ? extraerPaginacion(rows, { page: page || 1, limit }) : rows;
 }
 
 async function obtenerPorSerial(serial) {

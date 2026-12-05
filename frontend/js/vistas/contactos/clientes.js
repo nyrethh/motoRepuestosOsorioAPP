@@ -15,7 +15,6 @@ globalThis.VistaClientes = (function () {
     let clientesFiltrados = clientesBase;
 
     const pintar = (lista) => {
-      clientesFiltrados = lista;
       const tb = $('#tbody-clientes', main);
       if (!tb) return;
       tb.innerHTML =
@@ -47,6 +46,8 @@ globalThis.VistaClientes = (function () {
       });
     };
 
+    const pagClientes = ErpPaginacion.crearPaginadorLocal($('#cli-pag', main), pintar, { limit: 10 });
+
     const aplicarFiltros = () => {
       const q = ($('#cli-q', main)?.value || '').trim().toLowerCase();
       const estado = $('#cli-estado', main)?.value || '';
@@ -60,7 +61,8 @@ globalThis.VistaClientes = (function () {
         }
         return true;
       });
-      pintar(lista);
+      clientesFiltrados = lista;
+      pagClientes.setLista(lista);
     };
 
     aplicarFiltros();

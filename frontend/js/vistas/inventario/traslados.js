@@ -37,7 +37,6 @@ globalThis.VistaTraslados = (function () {
     }
 
     const pintar = (lista) => {
-      trasladosFiltrados = lista;
       const tb = $('#tbody-traslados', main);
       if (!tb) return;
       tb.innerHTML =
@@ -65,6 +64,8 @@ globalThis.VistaTraslados = (function () {
           })
           .join('') || '<tr><td colspan="7" class="empty">No hay traslados registrados.</td></tr>';
     };
+
+    const pagTraslados = ErpPaginacion.crearPaginadorLocal($('#tras-pag', main), pintar, { limit: 10 });
 
     const aplicarFiltros = () => {
       const q = ($('#tras-q', main)?.value || '').trim().toLowerCase();
@@ -94,10 +95,11 @@ globalThis.VistaTraslados = (function () {
         }
         return true;
       });
-      pintar(lista);
+      trasladosFiltrados = lista;
+      pagTraslados.setLista(lista);
     };
 
-    pintar(trasladosBase);
+    pagTraslados.setLista(trasladosBase);
 
     $('#tras-q', main).addEventListener('input', () => {
       clearTimeout(debounceTimer);

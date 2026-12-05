@@ -8,11 +8,13 @@ const productoRepository = require('../repository/productoRepository');
 const auditoriaHelper = require('../utils/auditoriaHelper');
 const { siguienteNumero, normalizarSeriales, redondear } = require('../utils/numeracion');
 const { validarYCalcularPago } = require('../utils/moneda');
+const { esPaginado, parsearPaginacion } = require('../utils/paginacion');
 const { AppError } = require('../middleware/errores');
 
 async function listar(filtros = {}, actor = null) {
   const ubicacion = actor?.fk_ubicacion || filtros.ubicacion || null;
-  return compraRepository.listar({ ...filtros, ubicacion });
+  const pag = esPaginado(filtros) ? parsearPaginacion(filtros, { page: 1, limit: 25, maxLimit: 200 }) : {};
+  return compraRepository.listar({ ...filtros, ...pag, ubicacion });
 }
 
 async function obtenerDetalle(idCompra) {
