@@ -30,11 +30,29 @@ const dashboardController = require('./controller/dashboardController');
 
 const app = express();
 
-// Middlewares globales
+// Middlewares globales y cabeceras básicas de seguridad
 app.disable('x-powered-by');
 app.set('trust proxy', true);
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+// Sincronización perezosa de permisos del sistema (una vez por cold start en local o Vercel)
+let permisosBootstrapPromise = null;
+app.use('/api', (req, res, next) => {
+  if (!permisosBootstrapPromise) {
+    permisosBootstrapPromise = asegurarPermisosSistema().catch((err) => {
+      console.error('[ERP] No se pudieron sincronizar permisos adicionales:', err.message);
+      permisosBootstrapPromise = null;
+    });
+  }
+  next();
+});
 
 // Endpoint de salud para verificar servidor y conexión a PostgreSQL
 app.get('/api/health', async (req, res, next) => {

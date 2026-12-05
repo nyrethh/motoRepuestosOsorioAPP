@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "outputDirectory": "frontend",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/((?!api/|js/|views/|styles\\.css|app\\.js|serial-picker\\.js).*)", "destination": "/index.html" }
+  ]
+}

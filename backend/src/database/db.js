@@ -1,16 +1,27 @@
 const { Pool } = require('pg');
 const config = require('../config/environment');
 
-const pool = new Pool({
-  host: config.db.host,
-  port: config.db.port,
-  database: config.db.database,
-  user: config.db.user,
-  password: config.db.password,
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000
-});
+const poolConfig = config.db.connectionString
+  ? {
+      connectionString: config.db.connectionString,
+      ssl: config.db.ssl ? { rejectUnauthorized: false } : false,
+      max: config.isVercel ? 5 : 20,
+      idleTimeoutMillis: config.isVercel ? 10000 : 30000,
+      connectionTimeoutMillis: 8000
+    }
+  : {
+      host: config.db.host,
+      port: config.db.port,
+      database: config.db.database,
+      user: config.db.user,
+      password: config.db.password,
+      ssl: config.db.ssl ? { rejectUnauthorized: false } : false,
+      max: config.isVercel ? 5 : 20,
+      idleTimeoutMillis: config.isVercel ? 10000 : 30000,
+      connectionTimeoutMillis: 8000
+    };
+
+const pool = new Pool(poolConfig);
 
 pool.on('error', (err) => {
   console.error('[DB] Error inesperado en cliente inactivo del pool:', err.message);
