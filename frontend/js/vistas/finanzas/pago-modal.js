@@ -39,6 +39,7 @@ globalThis.ModalPagoMulti = (function () {
           <span>Equivalente en USD</span>
           <strong>${money(saldoBase, 'USD')}</strong>
         </div>
+        <div id="pm-tasa-alert" hidden></div>
 
         <div class="form-grid">
           <label>Referencia (obligatoria en electrónicos)
@@ -70,6 +71,7 @@ globalThis.ModalPagoMulti = (function () {
     const inpTasa = $('#pm-tasa');
     const tasaWrap = $('#pm-tasa-wrap');
     const equivBox = $('#pm-equiv');
+    const tasaAlertBox = $('#pm-tasa-alert');
 
     const actualizarEquiv = () => {
       const m = selMoneda.value;
@@ -78,6 +80,8 @@ globalThis.ModalPagoMulti = (function () {
       lblMonto.textContent = `Monto recibido (${m})`;
       const tasa = esUsd ? 1 : Number(inpTasa.value || 0);
       const tasaValida = Number.isFinite(tasa) && tasa > 0;
+      const ultimaRef = ErpMoneda.tasaSugerida(m, ultimasTasas);
+      ErpAlert.mostrarAlertaTasa(tasaAlertBox, m, tasa, ultimaRef);
 
       if (!esUsd && !tasaValida) {
         equivBox.innerHTML = `<span>Ingresa unidades de ${esc(m)} por 1 USD</span><strong>—</strong>`;
@@ -121,6 +125,10 @@ globalThis.ModalPagoMulti = (function () {
       if (!Number.isFinite(tasa) || tasa <= 0) {
         errBox.textContent = `Ingresa la tasa de cambio (unidades de ${moneda} por 1 USD).`;
         errBox.style.display = 'block';
+        return;
+      }
+      const checkTasa = ErpAlert.evaluarTasaAtipica(moneda, tasa, ErpMoneda.tasaSugerida(moneda, ultimasTasas));
+      if (checkTasa.atipica && !confirm(`${checkTasa.titulo}\n\n${checkTasa.mensaje}\n\n¿Deseas continuar con esta tasa?`)) {
         return;
       }
       const body = {

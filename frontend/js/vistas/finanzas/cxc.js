@@ -20,6 +20,20 @@ globalThis.VistaCxC = (function () {
       $('#cxc-kpi-abonado', main).textContent = money(sumAbonado);
       $('#cxc-kpi-total', main).textContent = `Sobre ${money(sumTotal)} facturados`;
 
+      const vencidas = totalFiltrado.filter((f) => f.estado_fact === 'pendiente' && Number(f.antiguedad_dias || 0) >= 30);
+      if (vencidas.length) {
+        const montoVencido = vencidas.reduce((a, f) => a + Number(f.saldo_base || 0), 0);
+        ErpAlert.renderLista($('#cxc-alerts', main), [
+          {
+            tipo: 'error',
+            titulo: `${num(vencidas.length)} factura(s) con más de 30 días vencidas`,
+            mensaje: `Saldo vencido acumulado: ${money(montoVencido)}. Puedes enviar el estado de cuenta por WhatsApp desde cada cliente.`
+          }
+        ]);
+      } else {
+        ErpAlert.renderLista($('#cxc-alerts', main), []);
+      }
+
       const tb = $('#tbody-cxc', main);
       if (!tb) return;
       tb.innerHTML =
@@ -128,12 +142,21 @@ globalThis.VistaCxC = (function () {
         }
       </div>
 
-      <div class="form-footer">
+      <div class="form-footer" style="flex-wrap:wrap;gap:8px;justify-content:space-between">
+        <div class="icon-action-group">
+          <button type="button" class="icon-action-btn" id="btn-cxc-print" title="Imprimir estado de cuenta">${ErpIcon('printer', 17)}<span>Imprimir</span></button>
+          <button type="button" class="icon-action-btn" id="btn-cxc-pdf" title="Compartir o descargar PDF">${ErpIcon('share', 17)}<span>PDF</span></button>
+          <button type="button" class="icon-action-btn wa" id="btn-cxc-wa" title="Enviar por WhatsApp">${ErpIcon('whatsapp', 17)}<span>WhatsApp</span></button>
+        </div>
         <button type="button" class="button secondary" onclick="closeModal()">Cerrar</button>
       </div>
     `,
       { maxWidth: '620px' }
     );
+
+    $('#btn-cxc-print').onclick = () => ErpComprobantes.imprimirEstadoCuenta(d);
+    $('#btn-cxc-pdf').onclick = () => ErpComprobantes.compartirPdfEstadoCuenta(d);
+    $('#btn-cxc-wa').onclick = () => ErpComprobantes.whatsappEstadoCuenta(d);
   }
 
   return { render };

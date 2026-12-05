@@ -20,6 +20,20 @@ globalThis.VistaCxP = (function () {
       $('#cxp-kpi-abonado', main).textContent = money(sumAbonado);
       $('#cxp-kpi-total', main).textContent = `Sobre ${money(sumTotal)} en compras`;
 
+      const vencidas = totalFiltrado.filter((c) => c.estado_cuenta === 'pendiente' && Number(c.antiguedad_dias || 0) >= 30);
+      if (vencidas.length) {
+        const montoVencido = vencidas.reduce((a, c) => a + Number(c.saldo_base || 0), 0);
+        ErpAlert.renderLista($('#cxp-alerts', main), [
+          {
+            tipo: 'warning',
+            titulo: `${num(vencidas.length)} compra(s) por pagar con más de 30 días`,
+            mensaje: `Saldo pendiente vencido con proveedores: ${money(montoVencido)}.`
+          }
+        ]);
+      } else {
+        ErpAlert.renderLista($('#cxp-alerts', main), []);
+      }
+
       const tb = $('#tbody-cxp', main);
       if (!tb) return;
       tb.innerHTML =

@@ -41,7 +41,7 @@ globalThis.VistaTraslados = (function () {
       if (!tb) return;
       tb.innerHTML =
         lista
-          .map((t) => {
+          .map((t, idx) => {
             const varDesc = [t.cilindrada, t.color, t.anio_modelo].filter(Boolean).join(' · ');
             const subCodigo = [t.fk_producto, varDesc].filter(Boolean).join(' · ');
             const serialesTxt = (t.seriales || []).length ? t.seriales.join(', ') : '—';
@@ -60,9 +60,35 @@ globalThis.VistaTraslados = (function () {
                 <td data-label="Seriales" class="serial-cell codigo">${esc(serialesTxt)}</td>
                 <td data-label="Observaciones">${esc(t.nota || '—')}<small>${esc(t.actor || '')}</small></td>
                 <td data-label="Fecha">${date(t.fecha)}</td>
+                <td data-label="Guía" class="row-actions">
+                  <div class="icon-action-group">
+                    <button type="button" class="icon-action-btn" data-tras-print="${idx}" title="Imprimir guía" aria-label="Imprimir guía">${ErpIcon('printer', 17)}</button>
+                    <button type="button" class="icon-action-btn" data-tras-pdf="${idx}" title="Compartir o descargar PDF" aria-label="Compartir PDF">${ErpIcon('share', 17)}</button>
+                    <button type="button" class="icon-action-btn wa" data-tras-wa="${idx}" title="Enviar por WhatsApp" aria-label="Enviar por WhatsApp">${ErpIcon('whatsapp', 17)}</button>
+                  </div>
+                </td>
               </tr>`;
           })
-          .join('') || '<tr><td colspan="7" class="empty">No hay traslados registrados.</td></tr>';
+          .join('') || '<tr><td colspan="8" class="empty">No hay traslados registrados.</td></tr>';
+
+      tb.querySelectorAll('[data-tras-print]').forEach((b) => {
+        b.onclick = () => {
+          const item = lista[Number(b.dataset.trasPrint)];
+          if (item) ErpComprobantes.imprimirTraslado(item);
+        };
+      });
+      tb.querySelectorAll('[data-tras-pdf]').forEach((b) => {
+        b.onclick = () => {
+          const item = lista[Number(b.dataset.trasPdf)];
+          if (item) ErpComprobantes.compartirPdfTraslado(item);
+        };
+      });
+      tb.querySelectorAll('[data-tras-wa]').forEach((b) => {
+        b.onclick = () => {
+          const item = lista[Number(b.dataset.trasWa)];
+          if (item) ErpComprobantes.whatsappTraslado(item);
+        };
+      });
     };
 
     const pagTraslados = ErpPaginacion.crearPaginadorLocal($('#tras-pag', main), pintar, { limit: 10 });

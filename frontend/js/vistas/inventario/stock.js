@@ -42,6 +42,40 @@ globalThis.VistaStock = (function () {
     $('#kpi-stock-bajo', main).textContent = num(totalStockBajo);
     $('#kpi-stock-pend', main).textContent = num(totalPendientes);
 
+    // Alertas inline de inventario (stock bajo y motos sin serial)
+    const alertasInv = [];
+    if (totalStockBajo > 0) {
+      alertasInv.push({
+        tipo: 'warning',
+        titulo: `Alerta de stock bajo (${num(totalStockBajo)})`,
+        mensaje: 'Algunas variantes alcanzaron su nivel mínimo. Revisa la reposición.',
+        accionTexto: 'Filtrar stock bajo',
+        accionId: 'inv-alerta-bajo'
+      });
+    }
+    if (totalPendientes > 0) {
+      alertasInv.push({
+        tipo: 'info',
+        titulo: `${num(totalPendientes)} moto(s) sin serial asignado`,
+        mensaje: 'Identifica estas unidades en el módulo de Seriales antes de venderlas.',
+        accionTexto: 'Ir a Seriales',
+        accionId: 'inv-alerta-seriales'
+      });
+    }
+    ErpAlert.renderLista($('#inv-alerts', main), alertasInv);
+    const btnAlInvBajo = $('#inv-alerta-bajo', main);
+    if (btnAlInvBajo) {
+      btnAlInvBajo.onclick = () => {
+        const chk = $('#inv-bajo', main);
+        if (chk) {
+          chk.checked = true;
+          chk.dispatchEvent(new Event('change'));
+        }
+      };
+    }
+    const btnAlInvSer = $('#inv-alerta-seriales', main);
+    if (btnAlInvSer) btnAlInvSer.onclick = () => go('seriales');
+
     // Cabecera dinámica de columnas por ubicación
     $('#thead-inv-stock', main).innerHTML = `
       <tr>

@@ -419,6 +419,7 @@ globalThis.VistaEntradas = (function () {
               <input type="number" id="ent-m-tasa" step="0.01" min="0.01" value="1.00" inputmode="decimal">
             </label>
           </div>
+          <div id="ent-tasa-alert" style="margin-top:10px" hidden></div>
         </div>
 
         <!-- Costo unitario en la moneda elegida (se guarda convertido a USD) -->
@@ -484,6 +485,7 @@ globalThis.VistaEntradas = (function () {
               </label>
             </div>
             <div class="conversion-box" id="ent-ab-saldo-box" style="margin-top:10px"></div>
+            <div id="ent-ab-tasa-alert" style="margin-top:10px" hidden></div>
           </div>
         </div>
 
@@ -558,6 +560,7 @@ globalThis.VistaEntradas = (function () {
       lblSubtotal.textContent = money(subMon, monedaCompra);
       if (monedaCompra !== 'USD') {
         const tasa = getTasaActiva();
+        ErpAlert.mostrarAlertaTasa($('#ent-tasa-alert'), monedaCompra, tasa, ErpMoneda.tasaSugerida(monedaCompra, ultimasTasas));
         if (Number.isFinite(tasa) && tasa > 0) {
           const subUsd = ErpMoneda.aBase(subMon, monedaCompra, tasa);
           lblSubtotalBase.textContent = `Equiv. USD: ${money(subUsd, 'USD')}`;
@@ -567,6 +570,7 @@ globalThis.VistaEntradas = (function () {
         lblSubtotalBase.hidden = false;
       } else {
         lblSubtotalBase.hidden = true;
+        ErpAlert.mostrarAlertaTasa($('#ent-tasa-alert'), 'USD', 1, null);
       }
       const esContado = selTipoPago.value === 'contado';
       pagoContadoBox.hidden = !esContado;
@@ -580,6 +584,7 @@ globalThis.VistaEntradas = (function () {
         lblEntAbMonto.textContent = `Monto del abono (${m})`;
         const tasaA = esUsdA ? 1 : Number(inpEntAbTasa.value || 0);
         const tasaOk = Number.isFinite(tasaA) && tasaA > 0;
+        ErpAlert.mostrarAlertaTasa($('#ent-ab-tasa-alert'), m, tasaA, ErpMoneda.tasaSugerida(m, ultimasTasas));
 
         // Total estimado en USD (lote acumulado + entrada actual)
         const totalLoteUsd = entradasLote.reduce((a, e) => a + e.cantidad * e.costo_unitario_base, 0);

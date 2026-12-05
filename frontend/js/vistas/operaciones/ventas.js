@@ -214,12 +214,21 @@ globalThis.VistaVentas = (function () {
           : ''
       }
 
-      <div class="form-footer">
+      <div class="form-footer" style="flex-wrap:wrap;gap:8px;justify-content:space-between">
+        <div class="icon-action-group">
+          <button type="button" class="icon-action-btn" id="btn-venta-print" title="Imprimir comprobante">${ErpIcon('printer', 17)}<span>Imprimir</span></button>
+          <button type="button" class="icon-action-btn" id="btn-venta-pdf" title="Compartir o descargar PDF">${ErpIcon('share', 17)}<span>PDF</span></button>
+          <button type="button" class="icon-action-btn wa" id="btn-venta-wa" title="Enviar por WhatsApp">${ErpIcon('whatsapp', 17)}<span>WhatsApp</span></button>
+        </div>
         <button type="button" class="button secondary" onclick="closeModal()">Cerrar</button>
       </div>
     `,
       { maxWidth: '680px' }
     );
+
+    $('#btn-venta-print').onclick = () => ErpComprobantes.imprimirVenta(v);
+    $('#btn-venta-pdf').onclick = () => ErpComprobantes.compartirPdfVenta(v);
+    $('#btn-venta-wa').onclick = () => ErpComprobantes.whatsappVenta(v);
   }
 
   async function abrirModalNuevaVenta(ubicacionesParam = null) {
@@ -468,6 +477,7 @@ globalThis.VistaVentas = (function () {
               </label>
             </div>
             <div class="conversion-box" id="vp-cambio-box" style="margin-top:10px" hidden></div>
+            <div id="vp-tasa-alert" style="margin-top:10px" hidden></div>
             <div style="margin-top:10px">
               <label id="vp-ref-wrap">Referencia (obligatoria en electrónicos)
                 <input type="text" id="vp-ref" maxlength="80">
@@ -513,6 +523,7 @@ globalThis.VistaVentas = (function () {
                 </label>
               </div>
               <div class="conversion-box" id="vc-saldo-box" style="margin-top:10px"></div>
+            <div id="vc-tasa-alert" style="margin-top:10px" hidden></div>
             </div>
           </div>
         </div>
@@ -640,6 +651,7 @@ globalThis.VistaVentas = (function () {
 
       const tasaCobro = esUsd ? 1 : Number(inpTasa.value || 0);
       const tasaValida = Number.isFinite(tasaCobro) && tasaCobro > 0;
+      ErpAlert.mostrarAlertaTasa($('#vp-tasa-alert'), monedaCobro, tasaCobro, ErpMoneda.tasaSugerida(monedaCobro, ultimasTasas));
       const convertido = tasaValida ? ErpMoneda.desdeBase(total, monedaCobro, tasaCobro) : 0;
 
       if (!esCredito && !esUsd && total > 0) {
@@ -685,6 +697,7 @@ globalThis.VistaVentas = (function () {
           lblCredMonto.textContent = `Monto del abono (${m})`;
           const tasaC = esUsdC ? 1 : Number(inpCredTasa.value || 0);
           const tasaOk = Number.isFinite(tasaC) && tasaC > 0;
+          ErpAlert.mostrarAlertaTasa($('#vc-tasa-alert'), m, tasaC, ErpMoneda.tasaSugerida(m, ultimasTasas));
           const montoC = Number(inpCredMonto.value || 0);
           if (!esUsdC && !tasaOk) {
             credSaldoBox.innerHTML = `<span>Ingresa unidades de ${esc(m)} por 1 USD</span><strong>—</strong>`;

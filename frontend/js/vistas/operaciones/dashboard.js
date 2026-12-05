@@ -34,6 +34,32 @@ globalThis.VistaDashboard = (function () {
     $('#dash-motos', main).textContent = num(totalMotos);
     $('#dash-motos-sub', main).innerHTML = `Sin serial: <strong>${num(d.unidades_pendientes_identificar)}</strong> · Stock bajo: <strong>${num(d.cantidad_stock_bajo)}</strong>`;
 
+    // Alertas operativas inline (stock bajo y motos pendientes por serializar)
+    const alertasDash = [];
+    if (Number(d.cantidad_stock_bajo) > 0) {
+      alertasDash.push({
+        tipo: 'warning',
+        titulo: `Stock bajo en ${num(d.cantidad_stock_bajo)} producto(s)`,
+        mensaje: 'Hay variantes por debajo o igual al stock mínimo configurado.',
+        accionTexto: tienePermiso('inventario.ver') ? 'Ver inventario' : '',
+        accionId: 'dash-alerta-stock'
+      });
+    }
+    if (Number(d.unidades_pendientes_identificar) > 0) {
+      alertasDash.push({
+        tipo: 'info',
+        titulo: `${num(d.unidades_pendientes_identificar)} moto(s) pendiente(s) por serial`,
+        mensaje: 'Asigna sus seriales físicos para habilitarlas en ventas o traslados.',
+        accionTexto: tienePermiso('inventario.ver') || tienePermiso('inventario.identificar') ? 'Asignar seriales' : '',
+        accionId: 'dash-alerta-seriales'
+      });
+    }
+    ErpAlert.renderLista($('#dash-alerts', main), alertasDash);
+    const btnAlStock = $('#dash-alerta-stock', main);
+    if (btnAlStock) btnAlStock.onclick = () => go('inventario');
+    const btnAlSer = $('#dash-alerta-seriales', main);
+    if (btnAlSer) btnAlSer.onclick = () => go('seriales');
+
     // Stock por ubicación
     $('#dash-tbody-ubic', main).innerHTML =
       (d.stock_por_ubicacion || [])

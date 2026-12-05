@@ -59,7 +59,9 @@ async function listar({
        v.*,
        ${paginado ? 'COUNT(*) OVER()::int AS _total_count,' : ''}
        c.nombre || ' ' || c.apellidos AS cliente_nombre,
+       c.tipo_documento AS cliente_tipo_documento,
        c.numero_documento AS cliente_documento,
+       c.telefono AS cliente_telefono,
        u.usuario AS usuario_login,
        u.nombre || ' ' || u.apellidos AS usuario_nombre,
        ub.nombre AS ubicacion_nombre,
@@ -96,7 +98,9 @@ async function obtenerPorId(idVenta, client = null) {
     `SELECT
        v.*,
        c.nombre || ' ' || c.apellidos AS cliente_nombre,
+       c.tipo_documento AS cliente_tipo_documento,
        c.numero_documento AS cliente_documento,
+       c.telefono AS cliente_telefono,
        u.usuario AS usuario_login,
        u.nombre || ' ' || u.apellidos AS usuario_nombre,
        ub.nombre AS ubicacion_nombre,
