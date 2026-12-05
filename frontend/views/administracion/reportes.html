@@ -1,0 +1,119 @@
+<div class="heading">
+  <div>
+    <h1>Reportes</h1>
+    <p>Valoración de inventario por sede, ventas, cobranzas multimoneda y rentabilidad por producto.</p>
+  </div>
+</div>
+
+<div class="stats" style="margin-bottom:20px">
+  <div class="stat featured">
+    <div class="stat-top"><span>Valor inventario (costo)</span><span class="stat-icon">▦</span></div>
+    <div class="stat-number" id="rep-kpi-costo">USD 0,00</div>
+    <div class="stat-note" id="rep-kpi-unidades">0 unidades en stock</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Valor potencial venta</span><span class="stat-icon">↗</span></div>
+    <div class="stat-number" id="rep-kpi-venta">USD 0,00</div>
+    <div class="stat-note">Calculado a precio base</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Ingresos acumulados</span><span class="stat-icon">¤</span></div>
+    <div class="stat-number" id="rep-kpi-ingresos">USD 0,00</div>
+    <div class="stat-note">Ventas completadas</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Utilidad estimada</span><span class="stat-icon">✓</span></div>
+    <div class="stat-number" id="rep-kpi-utilidad">USD 0,00</div>
+    <div class="stat-note">Ingresos menos costo</div>
+  </div>
+</div>
+
+<div class="tabs-bar" id="rep-tabs">
+  <button type="button" class="tab-btn active" data-tab="inventario">Valor de inventario</button>
+  <button type="button" class="tab-btn" data-tab="ventas">Ventas y cobranzas</button>
+  <button type="button" class="tab-btn" data-tab="rentabilidad">Rentabilidad</button>
+</div>
+
+<section class="panel" id="rep-panel-inventario">
+  <div class="panel-head">
+    <div>
+      <h2>Valor del inventario por ubicación</h2>
+      <p class="caption">Existencias valoradas al costo y al precio de venta base.</p>
+    </div>
+    <button type="button" class="button secondary small" id="rep-csv-inv">↓ Exportar CSV</button>
+  </div>
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr><th>Ubicación</th><th>Unidades</th><th>Valor costo</th><th>Valor venta</th></tr>
+      </thead>
+      <tbody id="rep-tbody-inv">
+        <tr><td colspan="4" class="empty">Cargando…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div id="rep-panel-ventas" hidden>
+  <div class="grid" style="margin-top:0">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Ventas por ubicación</h2>
+          <p class="caption">Total facturado por sede.</p>
+        </div>
+        <button type="button" class="button secondary small" id="rep-csv-ven">↓ CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table data-mobile-ready>
+          <thead>
+            <tr><th>Ubicación</th><th>Cant.</th><th>Total USD</th></tr>
+          </thead>
+          <tbody id="rep-tbody-ven">
+            <tr><td colspan="3" class="empty">Cargando…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Cobranzas por método y moneda</h2>
+          <p class="caption">Distribución de ingresos recibidos.</p>
+        </div>
+        <button type="button" class="button secondary small" id="rep-csv-cob">↓ CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table data-mobile-ready>
+          <thead>
+            <tr><th>Método</th><th>Moneda</th><th>Original</th><th>Equiv. USD</th></tr>
+          </thead>
+          <tbody id="rep-tbody-cob">
+            <tr><td colspan="4" class="empty">Cargando…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<section class="panel" id="rep-panel-rentabilidad" hidden>
+  <div class="panel-head">
+    <div>
+      <h2>Rentabilidad por producto (venta − costo)</h2>
+      <p class="caption">Desempeño comercial por modelo y accesorio.</p>
+    </div>
+    <button type="button" class="button secondary small" id="rep-csv-rent">↓ Exportar CSV</button>
+  </div>
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr><th>Producto</th><th>Unidades</th><th>Ingresos</th><th>Costo est.</th><th>Utilidad</th></tr>
+      </thead>
+      <tbody id="rep-tbody-rent">
+        <tr><td colspan="5" class="empty">Cargando…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

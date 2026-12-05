@@ -1,0 +1,39 @@
+<div class="heading">
+  <div>
+    <h1>Ubicaciones y sucursales</h1>
+    <p>Gestiona depósitos y sucursales. Al crear una sede, su inventario se inicializa automáticamente.</p>
+  </div>
+  <button type="button" class="button" id="btn-nueva-ubi" hidden>+ Nueva ubicación</button>
+</div>
+
+<div class="stats stats-two" style="margin-bottom:20px">
+  <div class="stat featured">
+    <div class="stat-top"><span>Sedes registradas</span><span class="stat-icon">⌖</span></div>
+    <div class="stat-number" id="ubi-kpi-total">0</div>
+    <div class="stat-note">Depósito principal y sucursales</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Motos disponibles</span><span class="stat-icon">▦</span></div>
+    <div class="stat-number" id="ubi-kpi-motos">0</div>
+    <div class="stat-note" id="ubi-kpi-stock">Stock total: 0 unidades</div>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>ID Ubicación</th>
+          <th>Nombre</th>
+          <th>Motos disponibles</th>
+          <th>Stock total</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-ubicaciones">
+        <tr><td colspan="5" class="empty">Cargando ubicaciones…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

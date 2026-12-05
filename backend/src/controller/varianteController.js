@@ -4,12 +4,16 @@ const { obtenerIp } = require('../utils/auditoriaHelper');
 
 async function listar(req, res, next) {
   try {
-    const data = await varianteService.listar({
-      fk_producto: req.query.fk_producto || null,
-      estado: req.query.estado || null,
-      busqueda: req.query.busqueda || null,
-      codigo_barras: req.query.codigo_barras || null
-    });
+    const data = await varianteService.listar(
+      {
+        fk_producto: req.query.fk_producto || null,
+        estado: req.query.estado || null,
+        busqueda: req.query.busqueda || null,
+        codigo_barras: req.query.codigo_barras || null,
+        ubicacion: req.query.ubicacion || null
+      },
+      req.usuario
+    );
     return ok(res, data, 'Variantes listadas correctamente');
   } catch (err) {
     return next(err);

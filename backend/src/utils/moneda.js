@@ -23,12 +23,12 @@ const METODOS_ELECTRONICOS = new Set([
 ]);
 
 /**
- * Valida y normaliza un pago multimoneda según Sección 8 y 9:
+ * Valida y normaliza un pago multimoneda con moneda base fija en USD:
  * - moneda: USD/VES/COP/USDT
  * - metodo_pago: enum válido
- * - tasa_cambio: 4 decimales (para USD siempre 1)
+ * - tasa_cambio: unidades de la moneda elegida por 1 USD (para USD siempre 1; 2 decimales)
  * - monto_recibido: > 0, 2 decimales
- * - monto_base = ROUND(monto_recibido / tasa_cambio, 2)
+ * - monto_base (USD) = ROUND(monto_recibido / tasa_cambio, 2)
  * - referencia: obligatoria para métodos electrónicos, opcional (o null) para efectivo
  */
 function validarYCalcularPago(pago = {}) {
@@ -47,14 +47,14 @@ function validarYCalcularPago(pago = {}) {
     throw new AppError('El monto recibido debe ser mayor a 0.', 400);
   }
 
-  const tasa_cambio = moneda === 'USD' ? 1 : redondear(pago.tasa_cambio, 4);
+  const tasa_cambio = moneda === 'USD' ? 1 : redondear(pago.tasa_cambio, 2);
   if (!Number.isFinite(tasa_cambio) || tasa_cambio <= 0) {
-    throw new AppError('La tasa de cambio debe ser mayor a 0.', 400);
+    throw new AppError('La tasa de cambio (unidades por 1 USD) debe ser mayor a 0.', 400);
   }
 
   const monto_base = moneda === 'USD' ? monto_recibido : redondear(monto_recibido / tasa_cambio, 2);
   if (monto_base <= 0) {
-    throw new AppError('El equivalente en moneda base debe ser mayor a 0.', 400);
+    throw new AppError('El equivalente en USD debe ser mayor a 0.', 400);
   }
 
   const referenciaLimpia =

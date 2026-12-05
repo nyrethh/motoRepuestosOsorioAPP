@@ -1,0 +1,125 @@
+<div class="heading">
+  <div>
+    <h1>Productos y variantes</h1>
+    <p>Administra el catálogo de motos y accesorios junto con sus variantes por cilindrada, color y año.</p>
+  </div>
+  <div class="inline-actions">
+    <button type="button" class="button secondary" id="btn-nueva-categoria" hidden>+ Categoría</button>
+    <button type="button" class="button secondary" id="btn-nueva-variante" hidden>+ Nueva variante</button>
+    <button type="button" class="button" id="btn-nuevo-producto" hidden>+ Nuevo producto</button>
+  </div>
+</div>
+
+<div class="tabs-bar" id="prod-tabs">
+  <button type="button" class="tab-btn active" data-tab="productos">Productos (<span id="count-productos">0</span>)</button>
+  <button type="button" class="tab-btn" data-tab="variantes">Variantes (<span id="count-variantes">0</span>)</button>
+  <button type="button" class="tab-btn" data-tab="categorias">Categorías (<span id="count-categorias">0</span>)</button>
+</div>
+
+<section class="panel" id="panel-productos">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="prod-q" placeholder="Buscar por código, nombre, categoría o proveedor…">
+    </div>
+    <select id="prod-tipo" aria-label="Tipo de control">
+      <option value="">Todos los tipos</option>
+      <option value="moto">Motos (serial)</option>
+      <option value="accesorio">Accesorios / Repuestos</option>
+    </select>
+    <select id="prod-estado" aria-label="Estado">
+      <option value="A">Activos</option>
+      <option value="I">Inactivos</option>
+      <option value="">Todos</option>
+    </select>
+    <button type="button" class="button secondary" id="btn-csv-productos">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Categoría</th>
+          <th>Control</th>
+          <th>P. Compra</th>
+          <th>P. Venta</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-productos">
+        <tr><td colspan="7" class="empty">Cargando productos…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" id="panel-variantes" hidden>
+  <div class="notice" style="margin-bottom:16px">
+    <p>Al crear una variante, el sistema inicializa automáticamente su stock en 0 en todas las sedes. El stock inicial se carga mediante una Entrada / Compra.</p>
+  </div>
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="var-q" placeholder="Buscar por producto, código, color, cilindrada o barras…">
+    </div>
+    <select id="var-estado" aria-label="Estado de variante">
+      <option value="A">Activas</option>
+      <option value="I">Inactivas</option>
+      <option value="">Todas</option>
+    </select>
+    <button type="button" class="button secondary" id="btn-csv-variantes">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Cilindrada</th>
+          <th>Color</th>
+          <th>Año</th>
+          <th>Cód. Barras</th>
+          <th>Stock total</th>
+          <th>Mín.</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-variantes">
+        <tr><td colspan="9" class="empty">Cargando variantes…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" id="panel-categorias" hidden>
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="cat-q" placeholder="Buscar categoría por nombre o descripción…">
+    </div>
+    <select id="cat-estado" aria-label="Estado de categoría">
+      <option value="A">Activas</option>
+      <option value="I">Inactivas</option>
+      <option value="">Todas</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Categoría</th>
+          <th>Descripción</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-categorias">
+        <tr><td colspan="4" class="empty">Cargando categorías…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

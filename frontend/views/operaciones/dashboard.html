@@ -1,0 +1,115 @@
+<div class="heading">
+  <div>
+    <h1>Vista general</h1>
+    <p>Resumen en tiempo real de ventas, cuentas pendientes e inventario por sede.</p>
+  </div>
+  <div class="inline-actions">
+    <button type="button" class="button secondary" id="dash-btn-entrada" hidden>+ Entrada</button>
+    <button type="button" class="button" id="dash-btn-venta" hidden>+ Nueva venta (POS)</button>
+  </div>
+</div>
+
+<div class="stats" id="dash-stats">
+  <div class="stat featured">
+    <div class="stat-top"><span>Ventas del mes</span><span class="stat-icon">↗</span></div>
+    <div class="stat-number" id="dash-ventas-mes">USD 0,00</div>
+    <div class="stat-note" id="dash-ventas-sub">0 ventas · Hoy: USD 0,00</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Cuentas por cobrar</span><span class="stat-icon">¤</span></div>
+    <div class="stat-number" id="dash-cxc">USD 0,00</div>
+    <div class="stat-note" id="dash-cxc-sub">0 facturas pendientes</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Cuentas por pagar</span><span class="stat-icon">↓</span></div>
+    <div class="stat-number" id="dash-cxp">USD 0,00</div>
+    <div class="stat-note" id="dash-cxp-sub">0 compras pendientes</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Motos disponibles</span><span class="stat-icon">▦</span></div>
+    <div class="stat-number" id="dash-motos">0</div>
+    <div class="stat-note" id="dash-motos-sub">Sin serial: 0 · Stock bajo: 0</div>
+  </div>
+</div>
+
+<div class="grid" style="margin-top:20px">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Motos en stock por ubicación</h2>
+        <p class="caption">Distribución actual entre depósitos y sucursales.</p>
+      </div>
+      <button type="button" class="inline-link" id="dash-link-inv" onclick="go('inventario')" hidden>Ver inventario →</button>
+    </div>
+    <div class="table-wrap">
+      <table data-mobile-ready>
+        <thead>
+          <tr><th>Ubicación</th><th>Motos disp.</th><th>Sin serial</th><th>Stock total</th></tr>
+        </thead>
+        <tbody id="dash-tbody-ubic">
+          <tr><td colspan="4" class="empty">Cargando…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Top 5 más vendidos del mes</h2>
+        <p class="caption">Productos con mayor rotación mensual.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table data-mobile-ready>
+        <thead>
+          <tr><th>Producto</th><th>Tipo</th><th>Unid.</th><th>Monto</th></tr>
+        </thead>
+        <tbody id="dash-tbody-top">
+          <tr><td colspan="4" class="empty">Cargando…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div class="grid" style="margin-top:20px">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Últimas 5 ventas</h2>
+        <p class="caption">Operaciones más recientes registradas en el POS.</p>
+      </div>
+      <button type="button" class="inline-link" id="dash-link-ven" onclick="go('ventas')" hidden>Ver ventas →</button>
+    </div>
+    <div class="table-wrap">
+      <table data-mobile-ready>
+        <thead>
+          <tr><th>N° Venta</th><th>Cliente</th><th>Ubicación</th><th>Total</th><th>Estado</th></tr>
+        </thead>
+        <tbody id="dash-tbody-ventas">
+          <tr><td colspan="5" class="empty">Cargando…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Alertas de stock bajo</h2>
+        <p class="caption">Variantes que requieren reposición pronto.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table data-mobile-ready>
+        <thead>
+          <tr><th>Producto / Variante</th><th>Stock</th><th>Mínimo</th></tr>
+        </thead>
+        <tbody id="dash-tbody-bajo">
+          <tr><td colspan="3" class="empty">Cargando…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

@@ -1,23 +1,6 @@
 /* ERP Moto Repuestos Osorio — Shell SPA, autenticación JWT, RBAC dinámico y enrutador por hash */
 let S = null;
 let page = 'dashboard';
-let toastTimer = null;
-
-const $ = (s) => document.querySelector(s);
-const esc = (v) =>
-  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = (n) => Number(n || 0).toLocaleString('es-VE');
-const money = (n, curr = 'USD') =>
-  `${curr} ${Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const date = (d) =>
-  d
-    ? new Date(d).toLocaleString('es-VE', {
-        dateStyle: 'short',
-        timeStyle: 'short',
-        timeZone: 'America/Caracas'
-      })
-    : '—';
-const daysOld = (d) => Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 86400000));
 
 function tienePermiso(permiso) {
   return !!S?.user?.permisos?.includes(permiso);
@@ -27,7 +10,7 @@ const navs = [
   ['dashboard', '◫', 'Vista general', () => tienePermiso('dashboard.ver')],
   ['ventas', '↗', 'Ventas', () => tienePermiso('ventas.ver')],
   ['cxc', '¤', 'Cuentas por cobrar', () => tienePermiso('cxc.ver')],
-  ['compras', '↓', 'Compras', () => tienePermiso('compras.ver')],
+  ['compras', '↓', 'Entradas / compras', () => tienePermiso('compras.ver')],
   ['cxp', '¤', 'Cuentas por pagar', () => tienePermiso('cxp.ver')],
   ['inventario', '▦', 'Inventario', () => tienePermiso('inventario.ver')],
   ['traslados', '⇄', 'Traslados', () => tienePermiso('traslados.ver')],
@@ -72,41 +55,6 @@ function canView(id) {
 function primeraVistaPermitida() {
   const encontrada = navs.find((n) => n[3]());
   return encontrada ? encontrada[0] : null;
-}
-
-function toast(msg, esError = false) {
-  const el = $('#toast');
-  if (!el) return;
-  el.textContent = msg;
-  el.style.background = esError ? '#991b1b' : '#153b32';
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    el.hidden = true;
-  }, 4000);
-}
-
-function openModal(html) {
-  const m = $('#modal');
-  m.innerHTML = `<button class="close" aria-label="Cerrar" onclick="closeModal()">×</button>${html}`;
-  if (!m.open) m.showModal();
-}
-
-function closeModal() {
-  const m = $('#modal');
-  if (m?.open) m.close();
-}
-
-function exportCSV(nombreArchivo, cabeceras, filas) {
-  const escapar = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lineas = [cabeceras.map(escapar).join(','), ...filas.map((f) => f.map(escapar).join(','))];
-  const blob = new Blob(['\uFEFF' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nombreArchivo;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 function toggleNavGroup(groupId) {
@@ -167,7 +115,7 @@ function showLogin(message = '') {
         <p>Inicia sesión con tu usuario asignado.</p>
         <form id="loginform" style="display:grid;gap:18px;margin-top:25px">
           <label>Usuario o correo
-            <input type="text" name="usuario" required autocomplete="username" maxlength="120" placeholder="admin">
+            <input type="text" name="usuario" required autocomplete="username" maxlength="120">
           </label>
           <label>Contraseña
             <input type="password" name="contrasena" required autocomplete="current-password" maxlength="256">
@@ -194,8 +142,9 @@ function showLogin(message = '') {
       );
       ErpApi.setToken(res.data.token);
       S = { user: res.data.usuario };
-      page = primeraVistaPermitida() || 'dashboard';
-      window.location.hash = '#/' + page;
+      await ErpMoneda.cargar();
+      page = primeraVistaPermitida() || '';
+      window.location.hash = page ? '#/' + page : '#/';
       renderShell();
       await renderCurrentPage();
     } catch (err) {
@@ -268,18 +217,21 @@ function renderShell() {
           <div style="font-size:11px;color:#b5c6b9">${esc(subtituloUsuario)}</div>
         </div>
       </div>
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <button type="button" class="secondary" style="flex:1;font-size:12px" onclick="openPassword()">Clave</button>
-        <button type="button" class="secondary" style="flex:1;font-size:12px" onclick="logout()">Salir</button>
+      <div class="sidebar-footer-actions">
+        <button type="button" class="sidebar-footer-btn" onclick="openPassword()">Clave</button>
+        <button type="button" class="sidebar-footer-btn" onclick="logout()">Salir</button>
       </div>
     </aside>
     <div class="shell-content">
       <header>
-        <div style="display:flex;align-items:center;gap:10px">
-          <button type="button" class="menu-btn secondary" aria-label="Abrir menú" onclick="setMenu(true)">☰</button>
-          <div class="crumb">Mi negocio / <strong id="header-seccion">${esc(tituloSeccion)}</strong></div>
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+          <button type="button" class="menu-btn" aria-label="Abrir menú" onclick="setMenu(true)">☰</button>
+          <div class="breadcrumb">Mi negocio / <strong id="header-seccion">${esc(tituloSeccion)}</strong></div>
         </div>
-        <button type="button" class="secondary" id="btn-refresh" onclick="renderCurrentPage()">↻ Actualizar</button>
+        <div class="header-right">
+          <button type="button" class="button secondary small" id="btn-refresh" onclick="renderCurrentPage()">↻ Actualizar</button>
+          <div class="avatar" aria-hidden="true">${esc(inicial)}</div>
+        </div>
       </header>
       <main id="main-view"></main>
     </div>
@@ -308,23 +260,23 @@ async function renderCurrentPage() {
 
   try {
     const rutas = {
-      dashboard: VistasOperaciones.renderDashboard,
-      ventas: VistasOperaciones.renderVentas,
-      compras: VistasOperaciones.renderCompras,
-      traslados: VistasOperaciones.renderTraslados,
-      cxc: VistasFinanzas.renderCxC,
-      cxp: VistasFinanzas.renderCxP,
-      inventario: VistasInventario.renderInventario,
-      seriales: VistasInventario.renderSeriales,
-      productos: VistasInventario.renderProductos,
-      clientes: VistasAdmin.renderClientes,
-      proveedores: VistasAdmin.renderProveedores,
-      roles: VistasAdmin.renderRoles,
-      usuarios: VistasAdmin.renderUsuarios,
-      ubicaciones: VistasAdmin.renderUbicaciones,
-      reportes: VistasAdmin.renderReportes,
-      auditoria: VistasAdmin.renderAuditoria,
-      configuracion: VistasAdmin.renderConfiguracion
+      dashboard: VistaDashboard.render,
+      ventas: VistaVentas.render,
+      compras: VistaEntradas.render,
+      traslados: VistaTraslados.render,
+      cxc: VistaCxC.render,
+      cxp: VistaCxP.render,
+      inventario: VistaStock.render,
+      seriales: VistaSeriales.render,
+      productos: VistaProductos.render,
+      clientes: VistaClientes.render,
+      proveedores: VistaProveedores.render,
+      roles: VistaRoles.render,
+      usuarios: VistaUsuarios.render,
+      ubicaciones: VistaUbicaciones.render,
+      reportes: VistaReportes.render,
+      auditoria: VistaAuditoria.render,
+      configuracion: VistaConfiguracion.render
     };
     const fn = rutas[page];
     if (fn) await fn(main);
@@ -339,7 +291,15 @@ async function renderCurrentPage() {
 
 function go(destino) {
   if (!canView(destino)) {
-    toast('No tiene permiso para acceder a esta sección.', true);
+    const alt = canView(page) ? page : primeraVistaPermitida();
+    if (alt && alt !== page) {
+      page = alt;
+      window.location.hash = '#/' + alt;
+      renderShell();
+      renderCurrentPage();
+    } else if (alt) {
+      window.location.hash = '#/' + alt;
+    }
     return;
   }
   page = destino;
@@ -352,7 +312,19 @@ function go(destino) {
 window.addEventListener('hashchange', () => {
   if (!S) return;
   const h = window.location.hash.replace(/^#\/?/, '');
-  if (h && h !== page && canView(h)) {
+  if (!h || !canView(h)) {
+    const alt = canView(page) ? page : primeraVistaPermitida();
+    if (alt) {
+      if (window.location.hash !== '#/' + alt) window.location.hash = '#/' + alt;
+      if (alt !== page) {
+        page = alt;
+        renderShell();
+        renderCurrentPage();
+      }
+    }
+    return;
+  }
+  if (h !== page) {
     page = h;
     renderShell();
     renderCurrentPage();
@@ -372,9 +344,10 @@ async function load() {
     const res = await ErpApi.get('/auth/perfil');
     if (res.data.token) ErpApi.setToken(res.data.token);
     S = { user: res.data.usuario };
+    await ErpMoneda.cargar();
     const hashPage = window.location.hash.replace(/^#\/?/, '');
-    page = hashPage && canView(hashPage) ? hashPage : primeraVistaPermitida() || 'dashboard';
-    window.location.hash = '#/' + page;
+    page = hashPage && canView(hashPage) ? hashPage : primeraVistaPermitida() || '';
+    window.location.hash = page ? '#/' + page : '#/';
     renderShell();
     await renderCurrentPage();
   } catch {
@@ -387,17 +360,7 @@ globalThis.toggleNavGroup = toggleNavGroup;
 globalThis.setMenu = setMenu;
 globalThis.logout = logout;
 globalThis.openPassword = openPassword;
-globalThis.openModal = openModal;
-globalThis.closeModal = closeModal;
-globalThis.toast = toast;
-globalThis.exportCSV = exportCSV;
 globalThis.renderCurrentPage = renderCurrentPage;
 globalThis.tienePermiso = tienePermiso;
-globalThis.esc = esc;
-globalThis.num = num;
-globalThis.money = money;
-globalThis.date = date;
-globalThis.daysOld = daysOld;
-globalThis.$ = $;
 
 load();

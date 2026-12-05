@@ -1,0 +1,47 @@
+<div class="heading">
+  <div>
+    <h1>Traslados</h1>
+    <p>Mueve motos y accesorios entre depósitos y sucursales con trazabilidad por serial.</p>
+  </div>
+  <button type="button" class="button" id="btn-nuevo-traslado" hidden>+ Registrar traslado</button>
+</div>
+
+<section class="panel">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="tras-q" placeholder="Buscar por nombre, código o serial…">
+    </div>
+    <select id="tras-ubicacion" aria-label="Ubicación">
+      <option value="">Todas las ubicaciones</option>
+    </select>
+    <label class="toolbar-date">
+      <span>Desde</span>
+      <input type="date" id="tras-desde">
+    </label>
+    <label class="toolbar-date">
+      <span>Hasta</span>
+      <input type="date" id="tras-hasta">
+    </label>
+    <button type="button" class="button secondary" id="btn-csv-traslados">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Movimiento</th>
+          <th>Origen → Destino</th>
+          <th>Cantidad</th>
+          <th>Seriales</th>
+          <th>Observaciones</th>
+          <th>Fecha</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-traslados">
+        <tr><td colspan="7" class="empty">Cargando traslados…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

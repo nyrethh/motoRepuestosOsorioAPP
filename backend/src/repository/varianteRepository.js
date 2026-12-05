@@ -1,6 +1,6 @@
 const db = require('../database/db');
 
-async function listar({ fk_producto = null, estado = null, busqueda = null, codigo_barras = null } = {}) {
+async function listar({ fk_producto = null, estado = null, busqueda = null, codigo_barras = null, ubicacion = null } = {}) {
   const filtros = [];
   const params = [];
 
@@ -23,6 +23,12 @@ async function listar({ fk_producto = null, estado = null, busqueda = null, codi
     );
   }
 
+  let filtroStockUbic = '';
+  if (ubicacion) {
+    params.push(ubicacion);
+    filtroStockUbic = `AND s.fk_ubicacion = $${params.length}`;
+  }
+
   const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
   const { rows } = await db.query(
     `SELECT
@@ -41,7 +47,7 @@ async function listar({ fk_producto = null, estado = null, busqueda = null, codi
      FROM producto_variantes_listado() v
      JOIN productos p ON p.codigo = v.fk_producto
      JOIN categoria_productos c ON c.id_categoria = p.fk_categoria
-     LEFT JOIN stock s ON s.fk_variante = v.id_variante
+     LEFT JOIN stock s ON s.fk_variante = v.id_variante ${filtroStockUbic}
      ${where}
      GROUP BY v.id_variante, v.fk_producto, v.cilindrada, v.color, v.anio_modelo,
               v.codigo_barras, v.stock_minimo, v.estado_variante,

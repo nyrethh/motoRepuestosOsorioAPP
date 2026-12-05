@@ -1,4 +1,5 @@
 const db = require('../database/db');
+const settingsStore = require('../config/settingsStore');
 const compraRepository = require('../repository/compraRepository');
 const proveedorRepository = require('../repository/proveedorRepository');
 const ubicacionRepository = require('../repository/ubicacionRepository');
@@ -9,8 +10,9 @@ const { siguienteNumero, normalizarSeriales, redondear } = require('../utils/num
 const { validarYCalcularPago } = require('../utils/moneda');
 const { AppError } = require('../middleware/errores');
 
-async function listar(filtros = {}) {
-  return compraRepository.listar(filtros);
+async function listar(filtros = {}, actor = null) {
+  const ubicacion = actor?.fk_ubicacion || filtros.ubicacion || null;
+  return compraRepository.listar({ ...filtros, ubicacion });
 }
 
 async function obtenerDetalle(idCompra) {
@@ -36,6 +38,12 @@ async function crear(datos, actor, ip) {
   }
   if (!fk_ubicacion_destino) {
     throw new AppError('Debe indicar la ubicación de destino de la compra.', 400);
+  }
+  if (actor?.fk_ubicacion && fk_ubicacion_destino !== actor.fk_ubicacion) {
+    throw new AppError(
+      `Solo puede registrar entradas/compras en su ubicación asignada (${actor.fk_ubicacion}).`,
+      403
+    );
   }
   if (!['contado', 'credito'].includes(tipo_pago)) {
     throw new AppError("El tipo de pago debe ser 'contado' o 'credito'.", 400);
@@ -113,18 +121,27 @@ async function crear(datos, actor, ip) {
   );
 
   // Si es contado, validar el pago inicial antes de escribir
+  const monedaBase = settingsStore.leerConfiguracion().moneda_base || 'USD';
   let pagoInicial = null;
   if (tipo_pago === 'contado') {
     const pagoEntrada = datos.pago || {
-      moneda: 'USD',
+      moneda: monedaBase,
       metodo_pago: 'efectivo',
       monto_recibido: total_base,
       tasa_cambio: 1,
       notas: 'Pago inicial de compra al contado'
     };
-    pagoInicial = validarYCalcularPago(pagoEntrada);
+    pagoInicial = validarYCalcularPago(pagoEntrada, monedaBase);
+    if (Math.abs(pagoInicial.monto_base - total_base) <= 0.01) {
+      pagoInicial.monto_base = total_base;
+    }
     if (pagoInicial.monto_base > total_base) {
       throw new AppError('El monto del pago inicial no puede superar el total de la compra.', 400);
+    }
+  } else if (datos.pago && Number(datos.pago.monto_recibido) > 0) {
+    pagoInicial = validarYCalcularPago(datos.pago, monedaBase);
+    if (pagoInicial.monto_base > total_base) {
+      throw new AppError('El abono inicial no puede superar el total de la compra.', 400);
     }
   }
 

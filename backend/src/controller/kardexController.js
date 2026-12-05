@@ -3,7 +3,7 @@ const { ok } = require('../utils/respuesta');
 
 async function listar(req, res, next) {
   try {
-    const data = await kardexService.listar(req.query);
+    const data = await kardexService.listar(req.query, req.usuario);
     return ok(res, data, 'Movimientos de kardex listados correctamente');
   } catch (err) {
     return next(err);

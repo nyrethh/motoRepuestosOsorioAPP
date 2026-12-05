@@ -1,0 +1,56 @@
+<div class="heading">
+  <div>
+    <h1>Cuentas por cobrar (CxC)</h1>
+    <p>Controla facturas a crédito, antigüedad de saldos y registra abonos multimoneda.</p>
+  </div>
+</div>
+
+<div class="stats stats-two" style="margin-bottom:20px">
+  <div class="stat featured">
+    <div class="stat-top"><span>Saldo pendiente mostrado</span><span class="stat-icon">¤</span></div>
+    <div class="stat-number" id="cxc-kpi-saldo">USD 0,00</div>
+    <div class="stat-note" id="cxc-kpi-count">0 factura(s) en vista</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Total abonado mostrado</span><span class="stat-icon">✓</span></div>
+    <div class="stat-number" id="cxc-kpi-abonado">USD 0,00</div>
+    <div class="stat-note" id="cxc-kpi-total">Sobre USD 0,00 facturados</div>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="cxc-q" placeholder="Buscar factura, venta o cliente…">
+    </div>
+    <select id="cxc-estado" aria-label="Estado de factura">
+      <option value="pendiente">Pendientes</option>
+      <option value="pagada">Pagadas</option>
+      <option value="anulada">Anuladas</option>
+      <option value="todas">Todas</option>
+    </select>
+    <button type="button" class="button secondary" id="cxc-csv">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Factura</th>
+          <th>Cliente</th>
+          <th>Emisión</th>
+          <th>Antig.</th>
+          <th>Total</th>
+          <th>Abonado</th>
+          <th>Saldo</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-cxc">
+        <tr><td colspan="9" class="empty">Cargando cuentas por cobrar…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

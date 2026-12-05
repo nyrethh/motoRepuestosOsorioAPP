@@ -1,0 +1,43 @@
+<div class="heading">
+  <div>
+    <h1>Usuarios</h1>
+    <p>Administra cuentas de acceso, roles asignados y ubicación operativa de cada usuario.</p>
+  </div>
+  <button type="button" class="button" id="btn-nuevo-usu" hidden>+ Nuevo usuario</button>
+</div>
+
+<section class="panel">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="usu-q" placeholder="Buscar por nombre, usuario, correo o rol…">
+    </div>
+    <select id="usu-rol" aria-label="Rol">
+      <option value="">Todos los roles</option>
+    </select>
+    <select id="usu-estado" aria-label="Estado">
+      <option value="A">Activos</option>
+      <option value="I">Inactivos</option>
+      <option value="">Todos</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Usuario / Correo</th>
+          <th>Rol</th>
+          <th>Ubicación</th>
+          <th>Último acceso</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-usuarios">
+        <tr><td colspan="7" class="empty">Cargando usuarios…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

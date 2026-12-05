@@ -1,0 +1,29 @@
+<div class="heading">
+  <div>
+    <h1>Configuración general</h1>
+    <p>Administra los datos generales de tu negocio.</p>
+  </div>
+</div>
+
+<section class="panel" style="max-width:560px">
+  <form id="form-cfg" class="modal-form">
+    <label>Nombre de la empresa
+      <input type="text" name="empresa" id="cfg-empresa" required maxlength="120">
+    </label>
+
+    <div class="conversion-box">
+      <span>Moneda base del sistema</span>
+      <strong>USD (Dólares)</strong>
+    </div>
+
+    <p class="caption" style="margin:0">
+      Todos los precios del catálogo, saldos y reportes se mantienen en USD. Al cobrar o comprar en COP, VES o USDT, ingresas la tasa del momento directamente en la operación.
+    </p>
+
+    <div class="error" id="cfg-err" role="alert"></div>
+
+    <div class="form-footer">
+      <button type="submit" class="button" id="btn-save-cfg">Guardar configuración</button>
+    </div>
+  </form>
+</section>

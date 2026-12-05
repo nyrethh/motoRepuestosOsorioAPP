@@ -4,12 +4,15 @@ const { obtenerIp } = require('../utils/auditoriaHelper');
 
 async function listarStock(req, res, next) {
   try {
-    const data = await unidadService.listarStock({
-      ubicacion: req.query.ubicacion || null,
-      fk_producto: req.query.fk_producto || null,
-      busqueda: req.query.busqueda || null,
-      solo_bajo: req.query.solo_bajo
-    });
+    const data = await unidadService.listarStock(
+      {
+        ubicacion: req.query.ubicacion || null,
+        fk_producto: req.query.fk_producto || null,
+        busqueda: req.query.busqueda || null,
+        solo_bajo: req.query.solo_bajo
+      },
+      req.usuario
+    );
     return ok(res, data, 'Stock por ubicación listado correctamente');
   } catch (err) {
     return next(err);
@@ -18,14 +21,17 @@ async function listarStock(req, res, next) {
 
 async function listarUnidades(req, res, next) {
   try {
-    const data = await unidadService.listarUnidades({
-      ubicacion: req.query.ubicacion || null,
-      fk_variante: req.query.fk_variante || null,
-      fk_producto: req.query.fk_producto || null,
-      vendida: req.query.vendida,
-      pendiente: req.query.pendiente,
-      busqueda: req.query.busqueda || null
-    });
+    const data = await unidadService.listarUnidades(
+      {
+        ubicacion: req.query.ubicacion || null,
+        fk_variante: req.query.fk_variante || null,
+        fk_producto: req.query.fk_producto || null,
+        vendida: req.query.vendida,
+        pendiente: req.query.pendiente,
+        busqueda: req.query.busqueda || null
+      },
+      req.usuario
+    );
     return ok(res, data, 'Unidades listadas correctamente');
   } catch (err) {
     return next(err);

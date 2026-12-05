@@ -1,0 +1,41 @@
+<div class="heading">
+  <div>
+    <h1>Ventas (POS)</h1>
+    <p>Registra ventas de motos y accesorios al contado o a crédito con facturación inmediata.</p>
+  </div>
+  <button type="button" class="button" id="btn-nueva-venta" hidden>+ Nueva venta (POS)</button>
+</div>
+
+<section class="panel">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="filtro-ventas-q" placeholder="Buscar N° venta, factura o cliente…">
+    </div>
+    <select id="filtro-ventas-ubi" aria-label="Ubicación">
+      <option value="">Todas las sedes</option>
+    </select>
+    <button type="button" class="button secondary" id="btn-csv-ventas">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>N° Venta / Factura</th>
+          <th>Fecha</th>
+          <th>Cliente</th>
+          <th>Ubicación</th>
+          <th>Pago</th>
+          <th>Total</th>
+          <th>Saldo</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-ventas">
+        <tr><td colspan="9" class="empty">Cargando ventas…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

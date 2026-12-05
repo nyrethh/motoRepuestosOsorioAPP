@@ -4,15 +4,21 @@ const auditoriaHelper = require('../utils/auditoriaHelper');
 const { normalizarSerial, normalizarSeriales } = require('../utils/numeracion');
 const { AppError } = require('../middleware/errores');
 
-async function listarStock(filtros = {}) {
+async function listarStock(filtros = {}, actor = null) {
+  const ubicacion = actor?.fk_ubicacion || filtros.ubicacion || null;
   return unidadRepository.listarStock({
     ...filtros,
+    ubicacion,
     solo_bajo: String(filtros.solo_bajo) === 'true'
   });
 }
 
-async function listarUnidades(filtros = {}) {
-  return unidadRepository.listarUnidades(filtros);
+async function listarUnidades(filtros = {}, actor = null) {
+  const ubicacion = actor?.fk_ubicacion || filtros.ubicacion || null;
+  return unidadRepository.listarUnidades({
+    ...filtros,
+    ubicacion
+  });
 }
 
 async function consultarPorSerial(serialParam) {
@@ -32,7 +38,7 @@ async function consultarPorSerial(serialParam) {
 }
 
 async function listarPendientes(filtros = {}, actor = null) {
-  const ubicacion = filtros.ubicacion || actor?.fk_ubicacion || null;
+  const ubicacion = actor?.fk_ubicacion || filtros.ubicacion || null;
   return unidadRepository.listarResumenPendientes({ ubicacion });
 }
 

@@ -1,0 +1,40 @@
+<div class="heading">
+  <div>
+    <h1>Auditoría del sistema</h1>
+    <p>Registro histórico de operaciones críticas con usuario, fecha, IP y detalle JSON.</p>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="aud-tabla" placeholder="Filtrar por tabla (ej: ventas, compras, roles)…">
+    </div>
+    <select id="aud-op" aria-label="Operación">
+      <option value="">Todas las operaciones</option>
+      <option value="INSERT">INSERT</option>
+      <option value="UPDATE">UPDATE</option>
+      <option value="DELETE">DELETE</option>
+    </select>
+    <button type="button" class="button secondary" id="aud-csv">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Tabla</th>
+          <th>Operación</th>
+          <th>Usuario</th>
+          <th>IP</th>
+          <th>Detalle</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-aud">
+        <tr><td colspan="6" class="empty">Cargando auditoría…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

@@ -1,0 +1,247 @@
+/* Buscador en vivo de productos/variantes con chip verde seleccionado y botón Quitar */
+globalThis.LiveProductSearch = (function () {
+  function normalizar(texto) {
+    return String(texto || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function describirVariante(v) {
+    return [v.cilindrada, v.color, v.anio_modelo].filter(Boolean).join(' · ');
+  }
+
+  function tituloVariante(v) {
+    const desc = describirVariante(v);
+    return desc ? `${v.producto_nombre} (${desc})` : v.producto_nombre;
+  }
+
+  function mount(container, {
+    items = [],
+    label = 'Buscar producto por nombre, modelo o código',
+    placeholder = 'Escribe el nombre, modelo o código…',
+    emptyHint = 'Escribe y elige un producto de las sugerencias.',
+    selectedHint = 'Producto seleccionado.',
+    onSelect = () => {},
+    onClear = () => {}
+  } = {}) {
+    let selected = null;
+    let activeIndex = -1;
+    let currentMatches = [];
+    const uid = 'lps-' + Math.random().toString(36).slice(2, 8);
+
+    container.innerHTML = `
+      <div class="live-search" id="${uid}">
+        <label class="live-search-label" for="${uid}-input">${esc(label)}</label>
+        <div class="live-search-control">
+          <input
+            type="search"
+            id="${uid}-input"
+            class="live-search-input"
+            placeholder="${esc(placeholder)}"
+            autocomplete="off"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="${uid}-list"
+          >
+          <div id="${uid}-list" class="live-search-results" role="listbox" hidden></div>
+        </div>
+        <div id="${uid}-hint" class="live-search-hint">${esc(emptyHint)}</div>
+        <div id="${uid}-chip" class="selected-product-chip" hidden></div>
+      </div>
+    `;
+
+    const root = container.querySelector(`#${uid}`);
+    const input = root.querySelector(`#${uid}-input`);
+    const list = root.querySelector(`#${uid}-list`);
+    const hint = root.querySelector(`#${uid}-hint`);
+    const chip = root.querySelector(`#${uid}-chip`);
+
+    function hideList() {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      activeIndex = -1;
+    }
+
+    function renderSelectedChip() {
+      if (!selected) {
+        chip.hidden = true;
+        chip.innerHTML = '';
+        hint.textContent = emptyHint;
+        return;
+      }
+      const desc = describirVariante(selected);
+      const labelMain = desc
+        ? `${esc(selected.producto_nombre)} (${esc(desc)}) · ${esc(selected.fk_producto)}`
+        : `${esc(selected.producto_nombre)} · ${esc(selected.fk_producto)}`;
+
+      hint.textContent = selectedHint;
+      chip.innerHTML = `
+        <div class="selected-product-info">
+          <strong>${labelMain}</strong>
+          <small>${selected.requiere_serial ? 'Moto (requiere serial)' : 'Accesorio / Repuesto'}</small>
+        </div>
+        <button type="button" class="selected-product-remove" aria-label="Quitar producto seleccionado">
+          Quitar <span aria-hidden="true">×</span>
+        </button>
+      `;
+      chip.hidden = false;
+      chip.querySelector('.selected-product-remove').onclick = () => {
+        clear({ focus: true });
+      };
+    }
+
+    function selectItem(item) {
+      selected = item;
+      input.value = '';
+      hideList();
+      renderSelectedChip();
+      onSelect(item);
+    }
+
+    function clear({ focus = false, silent = false } = {}) {
+      selected = null;
+      input.value = '';
+      hideList();
+      renderSelectedChip();
+      if (!silent) onClear();
+      if (focus) input.focus();
+    }
+
+    function filterItems(query) {
+      const q = normalizar(query);
+      if (!q) return items.slice(0, 12);
+      const terms = q.split(/\s+/).filter(Boolean);
+      return items
+        .filter((v) => {
+          const haystack = normalizar(
+            `${v.producto_nombre} ${v.fk_producto} ${v.cilindrada || ''} ${v.color || ''} ${v.anio_modelo || ''} ${v.codigo_barras || ''}`
+          );
+          return terms.every((t) => haystack.includes(t));
+        })
+        .slice(0, 15);
+    }
+
+    function renderMatches() {
+      currentMatches = filterItems(input.value);
+      activeIndex = currentMatches.length ? 0 : -1;
+
+      if (!currentMatches.length) {
+        list.innerHTML = '<div class="live-search-empty">No se encontraron productos coincidentes.</div>';
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        return;
+      }
+
+      list.innerHTML = currentMatches
+        .map((v, idx) => {
+          const desc = describirVariante(v);
+          const badge = v.requiere_serial
+            ? '<span class="badge">Moto</span>'
+            : '<span class="badge warn">Accesorio</span>';
+          return `
+            <button
+              type="button"
+              role="option"
+              class="live-search-item"
+              data-idx="${idx}"
+              aria-selected="${idx === activeIndex ? 'true' : 'false'}"
+            >
+              <div class="live-search-item-main">
+                <strong>${esc(v.producto_nombre)}</strong>
+                <span>${esc(v.fk_producto)}${desc ? ' · ' + esc(desc) : ''}</span>
+              </div>
+              <div class="live-search-item-meta">
+                ${badge}
+                <small>Stock: ${num(v.stock_total)}</small>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+
+      list.querySelectorAll('.live-search-item').forEach((btn) => {
+        btn.onmousedown = (e) => {
+          e.preventDefault();
+          const item = currentMatches[Number(btn.dataset.idx)];
+          if (item) selectItem(item);
+        };
+      });
+    }
+
+    function updateHighlight() {
+      list.querySelectorAll('.live-search-item').forEach((btn, idx) => {
+        const isSel = idx === activeIndex;
+        btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        if (isSel) btn.scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    input.addEventListener('input', () => {
+      if (!input.value.trim()) {
+        hideList();
+        return;
+      }
+      renderMatches();
+    });
+
+    input.addEventListener('focus', () => {
+      if (input.value.trim()) {
+        renderMatches();
+      }
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (list.hidden) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          renderMatches();
+        }
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIndex = (activeIndex + 1) % currentMatches.length;
+          updateHighlight();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+          updateHighlight();
+        }
+      } else if (e.key === 'Enter') {
+        if (activeIndex >= 0 && currentMatches[activeIndex]) {
+          e.preventDefault();
+          selectItem(currentMatches[activeIndex]);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        hideList();
+      }
+    });
+
+    const onOutsideClick = (e) => {
+      if (!root.contains(e.target)) hideList();
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+
+    return {
+      getSelected: () => selected,
+      setSelected: (item) => (item ? selectItem(item) : clear({ silent: true })),
+      clear,
+      focus: () => input.focus(),
+      destroy: () => {
+        document.removeEventListener('mousedown', onOutsideClick);
+      },
+      tituloVariante
+    };
+  }
+
+  return { mount, describirVariante, tituloVariante };
+})();

@@ -15,7 +15,7 @@
     localStorage.removeItem(TOKEN_KEY);
   }
 
-  async function request(path, { method = 'GET', body = undefined, skipAuth = false } = {}) {
+  async function request(path, { method = 'GET', body = undefined, skipAuth = false, silent403 = false } = {}) {
     const headers = {};
     const token = getToken();
     if (!skipAuth && token) {
@@ -51,7 +51,7 @@
 
     if (res.status === 403) {
       const msg = json?.mensaje || 'No tiene permiso para esta acción';
-      if (typeof globalThis.toast === 'function') {
+      if (!silent403 && typeof globalThis.toast === 'function') {
         globalThis.toast(msg, true);
       }
       const err = new Error(msg);
@@ -73,7 +73,7 @@
     getToken,
     setToken,
     clearToken,
-    get: (path) => request(path, { method: 'GET' }),
+    get: (path, opts = {}) => request(path, { method: 'GET', ...opts }),
     post: (path, body, opts = {}) => request(path, { method: 'POST', body, ...opts }),
     put: (path, body) => request(path, { method: 'PUT', body }),
     del: (path) => request(path, { method: 'DELETE' })

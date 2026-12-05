@@ -1,0 +1,82 @@
+<div class="heading">
+  <div>
+    <h1>Seriales y trazabilidad</h1>
+    <p>Consulta el historial completo de cada moto por serial y asigna seriales a unidades pendientes.</p>
+  </div>
+</div>
+
+<section class="panel" style="margin-bottom:18px" id="panel-trazabilidad">
+  <div class="panel-head" style="margin-bottom:12px">
+    <div>
+      <h2>Buscador de moto por serial</h2>
+      <p class="caption">Ingresa un serial exacto o haz clic en cualquier unidad de la tabla inferior.</p>
+    </div>
+  </div>
+  <form id="form-buscar-serial" class="toolbar" style="margin-bottom:0">
+    <div class="search-input-wrap search" style="max-width:360px">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="inp-serial-buscar" class="codigo" placeholder="Ingresa el serial exacto…" required>
+    </div>
+    <button type="submit" class="button">Consultar historial</button>
+  </form>
+  <div id="res-serial-historial" style="margin-top:14px"></div>
+</section>
+
+<section class="panel" style="margin-bottom:18px" id="panel-pendientes" hidden>
+  <div class="panel-head" style="margin-bottom:12px">
+    <div>
+      <h2>Unidades pendientes de identificar (sin serial)</h2>
+      <p class="caption">Asigna los seriales físicos recibidos para habilitar estas motos para venta o traslado.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Ubicación</th>
+          <th>Producto / Variante</th>
+          <th>Pendientes</th>
+          <th>Acción</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-pendientes"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head" style="margin-bottom:14px">
+    <div>
+      <h2>Unidades disponibles en inventario (<span id="count-unidades">0</span>)</h2>
+      <p class="caption">Motos actualmente disponibles en depósitos y sucursales.</p>
+    </div>
+  </div>
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="ser-q" placeholder="Buscar por serial, producto, color o ubicación…">
+    </div>
+    <select id="ser-ubicacion" aria-label="Ubicación">
+      <option value="">Todas las ubicaciones</option>
+    </select>
+    <button type="button" class="button secondary" id="btn-csv-seriales">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Serial</th>
+          <th>Producto</th>
+          <th>Variante</th>
+          <th>Ubicación</th>
+          <th>Estado</th>
+          <th>Trazabilidad</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-unidades">
+        <tr><td colspan="6" class="empty">Cargando unidades…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

@@ -1,0 +1,40 @@
+<div class="heading">
+  <div>
+    <h1>Clientes</h1>
+    <p>Administra tu cartera de clientes, documentos e historial de compras con seriales.</p>
+  </div>
+  <button type="button" class="button" id="btn-nuevo-cli" hidden>+ Nuevo cliente</button>
+</div>
+
+<section class="panel">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="cli-q" placeholder="Buscar por nombre, documento, teléfono o correo…">
+    </div>
+    <select id="cli-estado" aria-label="Estado">
+      <option value="A">Activos</option>
+      <option value="I">Inactivos</option>
+      <option value="">Todos</option>
+    </select>
+    <button type="button" class="button secondary" id="btn-csv-cli">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Cliente</th>
+          <th>Documento</th>
+          <th>Teléfono</th>
+          <th>Correo</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-clientes">
+        <tr><td colspan="6" class="empty">Cargando clientes…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

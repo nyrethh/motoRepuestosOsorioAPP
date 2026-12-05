@@ -1,0 +1,115 @@
+<div class="heading">
+  <div>
+    <h1>Inventario y stock</h1>
+    <p>Consulta existencias en tiempo real por sede y el historial completo de movimientos.</p>
+  </div>
+  <div class="inline-actions">
+    <button type="button" class="button secondary" id="inv-btn-traslado" hidden>⇄ Registrar traslado</button>
+    <button type="button" class="button" id="inv-btn-entrada" hidden>+ Registrar entrada</button>
+  </div>
+</div>
+
+<div class="stats" id="inv-kpis" style="margin-bottom:20px">
+  <div class="stat featured">
+    <div class="stat-top"><span>Total unidades en stock</span><span class="stat-icon">▦</span></div>
+    <div class="stat-number" id="kpi-stock-total">0</div>
+    <div class="stat-note">Suma de todas las ubicaciones</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Variantes en catálogo</span><span class="stat-icon">◇</span></div>
+    <div class="stat-number" id="kpi-stock-variantes">0</div>
+    <div class="stat-note">Motos y accesorios activos</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Alertas de stock bajo</span><span class="stat-icon">!</span></div>
+    <div class="stat-number" id="kpi-stock-bajo">0</div>
+    <div class="stat-note">Por debajo del mínimo definido</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Motos sin serial</span><span class="stat-icon">#</span></div>
+    <div class="stat-number" id="kpi-stock-pend">0</div>
+    <div class="stat-note">Pendientes por identificar</div>
+  </div>
+</div>
+
+<div class="tabs-bar" id="inv-tabs">
+  <button type="button" class="tab-btn active" data-tab="stock">Stock por ubicación</button>
+  <button type="button" class="tab-btn" data-tab="kardex">Kardex (solo lectura)</button>
+</div>
+
+<section class="panel" id="panel-inv-stock">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="inv-q" placeholder="Buscar producto, color, cilindrada o código…">
+    </div>
+    <label class="filter-check-pill">
+      <input type="checkbox" id="inv-bajo">
+      <span>Solo stock bajo</span>
+    </label>
+    <button type="button" class="button secondary" id="inv-csv">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead id="thead-inv-stock">
+        <tr>
+          <th>Producto / Variante</th>
+          <th>Tipo</th>
+          <th>Total</th>
+          <th>Mín.</th>
+          <th>Sin serial</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-inv-stock">
+        <tr><td colspan="5" class="empty">Cargando inventario…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" id="panel-inv-kardex" hidden>
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="k-q" placeholder="Buscar serial, producto, proveedor o nota…">
+    </div>
+    <select id="k-tipo" aria-label="Tipo de movimiento">
+      <option value="">Todos los tipos</option>
+      <option value="compra">Compra / Entrada</option>
+      <option value="venta">Venta</option>
+      <option value="traslado">Traslado</option>
+    </select>
+    <select id="k-ubicacion" aria-label="Ubicación">
+      <option value="">Todas las ubicaciones</option>
+    </select>
+    <label class="toolbar-date">
+      <span>Desde</span>
+      <input type="date" id="k-desde">
+    </label>
+    <label class="toolbar-date">
+      <span>Hasta</span>
+      <input type="date" id="k-hasta">
+    </label>
+    <button type="button" class="button secondary" id="k-csv">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Movimiento</th>
+          <th>Origen → Destino</th>
+          <th>Cantidad</th>
+          <th>Seriales</th>
+          <th>Nota / Actor</th>
+          <th>Fecha</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-kardex">
+        <tr><td colspan="7" class="empty">Cargando kardex…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

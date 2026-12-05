@@ -4,8 +4,9 @@ const productoRepository = require('../repository/productoRepository');
 const auditoriaHelper = require('../utils/auditoriaHelper');
 const { AppError } = require('../middleware/errores');
 
-async function listar(filtros = {}) {
-  return varianteRepository.listar(filtros);
+async function listar(filtros = {}, actor = null) {
+  const ubicacion = actor?.fk_ubicacion || filtros.ubicacion || null;
+  return varianteRepository.listar({ ...filtros, ubicacion });
 }
 
 async function obtenerPorId(idVariante) {

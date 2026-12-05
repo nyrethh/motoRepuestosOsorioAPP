@@ -1,0 +1,40 @@
+<div class="heading">
+  <div>
+    <h1>Proveedores</h1>
+    <p>Gestiona tus proveedores de motos, repuestos y datos de contacto.</p>
+  </div>
+  <button type="button" class="button" id="btn-nuevo-prov" hidden>+ Nuevo proveedor</button>
+</div>
+
+<section class="panel">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="prov-q" placeholder="Buscar por empresa, contacto, RIF/documento o teléfono…">
+    </div>
+    <select id="prov-estado" aria-label="Estado">
+      <option value="A">Activos</option>
+      <option value="I">Inactivos</option>
+      <option value="">Todos</option>
+    </select>
+    <button type="button" class="button secondary" id="btn-csv-prov">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Empresa / Nombre</th>
+          <th>Contacto</th>
+          <th>Documento</th>
+          <th>Teléfono</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-proveedores">
+        <tr><td colspan="6" class="empty">Cargando proveedores…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

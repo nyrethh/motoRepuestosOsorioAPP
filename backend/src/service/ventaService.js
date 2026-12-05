@@ -165,18 +165,21 @@ async function crear(datos, actor, ip) {
   let pagoInicial = null;
   if (tipo_pago === 'contado') {
     const pagoEntrada = datos.pago || {
-      moneda: 'USD',
+      moneda: moneda_base,
       metodo_pago: 'efectivo',
       monto_recibido: total_base,
       tasa_cambio: 1,
       notas: 'Pago de contado'
     };
-    pagoInicial = validarYCalcularPago(pagoEntrada);
+    pagoInicial = validarYCalcularPago(pagoEntrada, moneda_base);
+    if (Math.abs(pagoInicial.monto_base - total_base) <= 0.01) {
+      pagoInicial.monto_base = total_base;
+    }
     if (pagoInicial.monto_base > total_base) {
       throw new AppError('El pago inicial no puede superar el total de la venta.', 400);
     }
   } else if (datos.pago && Number(datos.pago.monto_recibido) > 0) {
-    pagoInicial = validarYCalcularPago(datos.pago);
+    pagoInicial = validarYCalcularPago(datos.pago, moneda_base);
     if (pagoInicial.monto_base > total_base) {
       throw new AppError('El abono inicial no puede superar el total de la venta.', 400);
     }

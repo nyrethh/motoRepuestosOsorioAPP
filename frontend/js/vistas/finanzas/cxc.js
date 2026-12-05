@@ -1,0 +1,138 @@
+/* Vista modular: Cuentas por Cobrar (CxC) */
+globalThis.VistaCxC = (function () {
+  let debounceTimer = null;
+
+  async function render(main) {
+    const html = await loadView('/views/finanzas/cxc.html');
+    main.innerHTML = html;
+
+    const puedeCobrar = tienePermiso('cxc.cobrar');
+    const res = await ErpApi.get('/cxc?estado=pendiente');
+    let filas = res.data || [];
+
+    const pintar = (lista) => {
+      filas = lista;
+      const sumSaldo = lista.reduce((a, f) => a + Number(f.saldo_base || 0), 0);
+      const sumAbonado = lista.reduce((a, f) => a + Number(f.abonado_base || 0), 0);
+      const sumTotal = lista.reduce((a, f) => a + Number(f.total_base || 0), 0);
+
+      $('#cxc-kpi-saldo', main).textContent = money(sumSaldo);
+      $('#cxc-kpi-count', main).textContent = `${num(lista.length)} factura(s) en vista`;
+      $('#cxc-kpi-abonado', main).textContent = money(sumAbonado);
+      $('#cxc-kpi-total', main).textContent = `Sobre ${money(sumTotal)} facturados`;
+
+      const tb = $('#tbody-cxc', main);
+      if (!tb) return;
+      tb.innerHTML =
+        lista
+          .map(
+            (f) => `
+          <tr>
+            <td data-label="Factura"><strong>${esc(f.numero_factura)}</strong><small>${esc(f.numero_venta)}</small></td>
+            <td data-label="Cliente">${esc(f.cliente_nombre || 'General')}</td>
+            <td data-label="Emisión">${date(f.fecha_emision)}</td>
+            <td data-label="Antig.">${num(f.antiguedad_dias)} d</td>
+            <td data-label="Total">${money(f.total_base)}</td>
+            <td data-label="Abonado">${money(f.abonado_base)}</td>
+            <td data-label="Saldo"><strong>${money(f.saldo_base)}</strong></td>
+            <td data-label="Estado"><span class="${f.estado_fact === 'pagada' ? 'badge-ok' : f.estado_fact === 'pendiente' ? 'badge-warn' : 'badge-err'}">${esc(f.estado_fact)}</span></td>
+            <td data-label="Acciones" class="row-actions">
+              ${puedeCobrar && f.estado_fact === 'pendiente' ? `<button type="button" class="button small" data-cobrar="${f.id_factura}" data-num="${esc(f.numero_factura)}" data-saldo="${f.saldo_base}">Cobrar</button>` : ''}
+              ${f.fk_cliente ? `<button type="button" class="button secondary small" data-ec-cli="${f.fk_cliente}">Estado cuenta</button>` : ''}
+            </td>
+          </tr>`
+          )
+          .join('') || '<tr><td colspan="9" class="empty">No hay facturas en esta vista.</td></tr>';
+
+      tb.querySelectorAll('[data-cobrar]').forEach((b) => {
+        b.onclick = () =>
+          ModalPagoMulti.abrir({
+            tipo: 'cxc',
+            idObjetivo: b.dataset.cobrar,
+            titulo: `Cobrar factura ${b.dataset.num}`,
+            saldoBase: Number(b.dataset.saldo)
+          });
+      });
+
+      tb.querySelectorAll('[data-ec-cli]').forEach((b) => {
+        b.onclick = () => abrirEstadoCuentaCliente(b.dataset.ecCli);
+      });
+    };
+
+    const cargarFiltrado = async () => {
+      const qs = new URLSearchParams({ estado: $('#cxc-estado', main).value });
+      const q = $('#cxc-q', main).value.trim();
+      if (q) qs.set('busqueda', q);
+      try {
+        const r = await ErpApi.get('/cxc?' + qs.toString());
+        pintar(r.data || []);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+
+    pintar(filas);
+
+    $('#cxc-q', main).addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(cargarFiltrado, 220);
+    });
+    $('#cxc-estado', main).addEventListener('change', cargarFiltrado);
+
+    $('#cxc-csv', main).onclick = () => {
+      exportCSV(
+        'cxc.csv',
+        ['Factura', 'Venta', 'Cliente', 'Emisión', 'Total', 'Abonado', 'Saldo', 'Estado'],
+        filas.map((f) => [
+          f.numero_factura,
+          f.numero_venta,
+          f.cliente_nombre || 'General',
+          f.fecha_emision,
+          f.total_base,
+          f.abonado_base,
+          f.saldo_base,
+          f.estado_fact
+        ])
+      );
+    };
+  }
+
+  async function abrirEstadoCuentaCliente(idCliente) {
+    const r = await ErpApi.get(`/cxc/clientes/${idCliente}`);
+    const d = r.data;
+    openModal(
+      `
+      <h2>Estado de cuenta</h2>
+      <p><strong>${esc(d.cliente.nombre + ' ' + d.cliente.apellidos)}</strong> · ${esc(d.cliente.numero_documento || '')}</p>
+
+      <div class="detail-meta" style="margin-top:0;margin-bottom:16px">
+        <div><small>Total facturado</small><strong>${money(d.resumen.total_facturado)}</strong></div>
+        <div><small>Total abonado</small><strong>${money(d.resumen.total_abonado)}</strong></div>
+        <div><small>Saldo pendiente</small><strong style="color:var(--green)">${money(d.resumen.saldo_total)}</strong></div>
+      </div>
+
+      <h3 style="font-size:14px;margin:0 0 8px">Pagos realizados</h3>
+      <div class="payment-list">
+        ${
+          (d.pagos || [])
+            .map(
+              (p) => `
+            <div class="payment-item">
+              <strong>${money(p.monto_recibido, p.moneda)}</strong> (${esc(p.metodo_pago)}) · Base: <strong>${money(p.monto_base)}</strong>
+              <div class="caption">${date(p.fecha_pago)} · Factura ${esc(p.numero_factura || '—')} · Tasa: ${Number(p.tasa_cambio).toFixed(2)}</div>
+            </div>`
+            )
+            .join('') || '<div class="pos-empty">Sin pagos registrados aún.</div>'
+        }
+      </div>
+
+      <div class="form-footer">
+        <button type="button" class="button secondary" onclick="closeModal()">Cerrar</button>
+      </div>
+    `,
+      { maxWidth: '620px' }
+    );
+  }
+
+  return { render };
+})();

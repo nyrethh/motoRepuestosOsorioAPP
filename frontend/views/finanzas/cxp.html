@@ -1,0 +1,56 @@
+<div class="heading">
+  <div>
+    <h1>Cuentas por pagar (CxP)</h1>
+    <p>Gestiona saldos con proveedores y registra pagos en USD, VES, COP o USDT.</p>
+  </div>
+</div>
+
+<div class="stats stats-two" style="margin-bottom:20px">
+  <div class="stat featured">
+    <div class="stat-top"><span>Saldo pendiente por pagar</span><span class="stat-icon">↓</span></div>
+    <div class="stat-number" id="cxp-kpi-saldo">USD 0,00</div>
+    <div class="stat-note" id="cxp-kpi-count">0 compra(s) en vista</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Total abonado mostrado</span><span class="stat-icon">✓</span></div>
+    <div class="stat-number" id="cxp-kpi-abonado">USD 0,00</div>
+    <div class="stat-note" id="cxp-kpi-total">Sobre USD 0,00 en compras</div>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="cxp-q" placeholder="Buscar N° compra o proveedor…">
+    </div>
+    <select id="cxp-estado" aria-label="Estado de cuenta">
+      <option value="pendiente">Pendientes</option>
+      <option value="pagada">Pagadas</option>
+      <option value="anulada">Anuladas</option>
+      <option value="todas">Todas</option>
+    </select>
+    <button type="button" class="button secondary" id="cxp-csv">↓ Exportar CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>Compra</th>
+          <th>Proveedor</th>
+          <th>Fecha</th>
+          <th>Antig.</th>
+          <th>Total</th>
+          <th>Abonado</th>
+          <th>Saldo</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-cxp">
+        <tr><td colspan="9" class="empty">Cargando cuentas por pagar…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
