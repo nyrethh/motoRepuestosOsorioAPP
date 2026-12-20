@@ -1,5 +1,6 @@
 const db = require('../database/db');
 const productoRepository = require('../repository/productoRepository');
+const varianteRepository = require('../repository/varianteRepository');
 const categoriaRepository = require('../repository/categoriaRepository');
 const proveedorRepository = require('../repository/proveedorRepository');
 const auditoriaHelper = require('../utils/auditoriaHelper');
@@ -27,8 +28,12 @@ async function crear(datos, actor, ip) {
   const descripcion = datos.descripcion ? String(datos.descripcion).trim() : null;
   const fk_categoria = parseInt(datos.fk_categoria, 10);
   const fk_proveedor = parseInt(datos.fk_proveedor, 10);
-  const requiere_serial =
-    datos.requiere_serial !== undefined ? Boolean(datos.requiere_serial) : true;
+  const es_servicio = Boolean(datos.es_servicio);
+  const requiere_serial = es_servicio
+    ? false
+    : datos.requiere_serial !== undefined
+      ? Boolean(datos.requiere_serial)
+      : true;
   const precio_compra_base = redondear(datos.precio_compra_base ?? 0, 2);
   const precio_venta_base = redondear(datos.precio_venta_base ?? 0, 2);
   const estado_prod = (datos.estado_prod || 'A').toUpperCase();
@@ -71,6 +76,25 @@ async function crear(datos, actor, ip) {
       },
       client
     );
+
+    await productoRepository.actualizarEsServicio(codigo, es_servicio, client);
+
+    // Servicios o accesorios/repuestos sin serial: crear automáticamente su variante única estándar
+    if (!requiere_serial) {
+      await varianteRepository.agregar(
+        {
+          fk_producto: codigo,
+          cilindrada: null,
+          color: null,
+          anio_modelo: null,
+          codigo_barras: null,
+          stock_minimo: 0,
+          estado_variante: 'A'
+        },
+        client
+      );
+    }
+
     const creado = await productoRepository.obtenerPorCodigo(codigo, client);
 
     await auditoriaHelper.registrar({
@@ -104,8 +128,13 @@ async function actualizar(codigoParam, datos, actor, ip) {
     datos.fk_categoria !== undefined ? parseInt(datos.fk_categoria, 10) : anterior.fk_categoria;
   const fk_proveedor =
     datos.fk_proveedor !== undefined ? parseInt(datos.fk_proveedor, 10) : anterior.fk_proveedor;
-  const requiere_serial =
-    datos.requiere_serial !== undefined ? Boolean(datos.requiere_serial) : anterior.requiere_serial;
+  const es_servicio =
+    datos.es_servicio !== undefined ? Boolean(datos.es_servicio) : Boolean(anterior.es_servicio);
+  const requiere_serial = es_servicio
+    ? false
+    : datos.requiere_serial !== undefined
+      ? Boolean(datos.requiere_serial)
+      : anterior.requiere_serial;
   const precio_compra_base =
     datos.precio_compra_base !== undefined
       ? redondear(datos.precio_compra_base, 2)
@@ -145,6 +174,29 @@ async function actualizar(codigoParam, datos, actor, ip) {
       },
       client
     );
+
+    await productoRepository.actualizarEsServicio(codigo, es_servicio, client);
+
+    if (es_servicio) {
+      const { rows: vars } = await client.query(
+        "SELECT id_variante FROM producto_variantes WHERE fk_producto = $1 AND estado_variante = 'A' LIMIT 1",
+        [codigo]
+      );
+      if (!vars.length) {
+        await varianteRepository.agregar(
+          {
+            fk_producto: codigo,
+            cilindrada: null,
+            color: null,
+            anio_modelo: null,
+            codigo_barras: null,
+            stock_minimo: 0,
+            estado_variante: 'A'
+          },
+          client
+        );
+      }
+    }
 
     if (costoCambio || ventaCambio) {
       await productoRepository.registrarHistorialPrecio(

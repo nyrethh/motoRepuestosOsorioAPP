@@ -1,0 +1,65 @@
+<div class="heading">
+  <div>
+    <h1>Manual de usuario y preguntas frecuentes</h1>
+    <p>Guía rápida paso a paso para operar ventas, caja, inventario, créditos y administración en Moto Repuestos Osorio.</p>
+  </div>
+  <div class="inline-actions faq-no-print" style="flex-wrap:wrap">
+    <button type="button" class="button secondary" id="btn-faq-expand">Expandir todo</button>
+    <button type="button" class="button secondary" id="btn-faq-print">Imprimir manual</button>
+  </div>
+</div>
+
+<section class="panel" style="margin-bottom:18px;padding:16px">
+  <div style="font-size:12px;font-weight:650;color:#4B5666;text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px">
+    Guía rápida en 3 pasos
+  </div>
+  <div class="faq-quick-grid">
+    <div class="faq-quick-card">
+      <strong>1. Vender repuestos o servicios</strong>
+      <p>Entra a <b>Ventas → Venta rápida</b>. No toca inventario y el cobro suma al instante en Caja.</p>
+    </div>
+    <div class="faq-quick-card">
+      <strong>2. Vender motos o a crédito</strong>
+      <p>Entra a <b>Ventas → + Nueva venta (POS)</b>. Descuenta el serial exacto y genera factura o CxC.</p>
+    </div>
+    <div class="faq-quick-card">
+      <strong>3. Gastos y retiros de efectivo</strong>
+      <p>Entra a <b>Caja y tesorería</b> para registrar gastos de caja chica y pasar dinero a Depósito Principal.</p>
+    </div>
+  </div>
+  <div class="faq-legend">
+    <span><i class="badge-ok">Verde</i> Activo / Pagado / Sin inventario</span>
+    <span><i class="badge-warn">Amarillo</i> Aviso (stock bajo, saldo pendiente o tasa atípica)</span>
+    <span><i class="badge-err">Rojo</i> Anulado / Acción crítica</span>
+  </div>
+</section>
+
+<section class="panel faq-no-print" style="margin-bottom:18px;padding:14px 16px">
+  <div class="toolbar toolbar-entradas" style="margin-bottom:12px">
+    <div class="search-input-wrap search" style="flex:1">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="faq-q" placeholder="Busca tu duda: venta rápida, retirar dinero, serial, WhatsApp, crédito, anular…">
+    </div>
+    <span class="badge" id="faq-count">0 preguntas</span>
+  </div>
+  <div class="rep-branch-pills" id="faq-cats"></div>
+</section>
+
+<section class="panel" style="margin-bottom:18px">
+  <div class="faq-list" id="faq-list">
+    <div class="empty">Cargando preguntas frecuentes…</div>
+  </div>
+</section>
+
+<section class="panel faq-support-card">
+  <div class="faq-support-info">
+    <span class="faq-tag">Soporte técnico · Kiro</span>
+    <h2>¿Todavía tienes dudas o necesitas ayuda?</h2>
+    <p>Si no encontraste la respuesta aquí o necesitas asistencia directa con el sistema, escribe a <strong>Katheryn</strong> al <strong>+58 424-7843412</strong>.</p>
+  </div>
+  <div class="faq-support-actions faq-no-print">
+    <a id="btn-faq-soporte-wa" class="button faq-wa-btn" href="#" target="_blank" rel="noopener noreferrer">
+      Escribir por WhatsApp
+    </a>
+  </div>
+</section>

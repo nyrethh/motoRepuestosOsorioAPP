@@ -24,6 +24,7 @@ const unidadRoutes = require('./routes/UnidadRoutes');
 const kardexRoutes = require('./routes/KardexRoutes');
 const dashboardRoutes = require('./routes/DashboardRoutes');
 const reporteRoutes = require('./routes/ReporteRoutes');
+const cajaRoutes = require('./routes/CajaRoutes');
 const auditoriaRoutes = require('./routes/AuditoriaRoutes');
 const rolController = require('./controller/rolController');
 const dashboardController = require('./controller/dashboardController');
@@ -42,14 +43,19 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Sincronización perezosa de permisos adicionales (una vez por cold start en local o Vercel)
+// Sincronizacipin  de permisos adicionales (una vez por cold start en local o Vercel)
 let permisosBootstrapPromise = null;
-app.use('/api', (req, res, next) => {
+app.use('/api', async (req, res, next) => {
   if (!permisosBootstrapPromise) {
     permisosBootstrapPromise = asegurarPermisosSistema().catch((err) => {
       console.error('[ERP] No se pudieron sincronizar permisos adicionales:', err.message);
       permisosBootstrapPromise = null;
     });
+  }
+  try {
+    if (permisosBootstrapPromise) await permisosBootstrapPromise;
+  } catch (_) {
+    
   }
   next();
 });
@@ -92,6 +98,7 @@ app.use('/api/inventario', unidadRoutes);
 app.use('/api/inventario', kardexRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reportes', reporteRoutes);
+app.use('/api/caja', cajaRoutes);
 app.use('/api/auditoria', auditoriaRoutes);
 app.get('/api/configuracion', verificarToken, dashboardController.obtenerConfiguracion);
 app.put('/api/configuracion', verificarToken, requerirPermiso('roles.editar'), dashboardController.actualizarConfiguracion);

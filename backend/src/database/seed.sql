@@ -79,9 +79,13 @@ INSERT INTO permisos (nombre, descripcion) VALUES
     ('cxp.ver',                'Consultar compras a crédito pendientes de pago'),
     ('cxp.cobrar',             'Registrar pagos multimoneda a proveedores'),
 
-    -- Reportes y Auditoría
+    -- Reportes, Caja y Auditoría
     ('reportes.ver',           'Consultar reportes gerenciales y trazabilidad'),
     ('reportes.sucursales',    'Consultar reportes de todas las sucursales de forma individual o consolidada'),
+    ('caja.ver',               'Consultar saldos de caja por sucursal/moneda e historial de tesorería'),
+    ('caja.operar',            'Registrar ingresos de servicios/repuestos, egresos de caja chica y fondos iniciales'),
+    ('caja.trasladar',         'Retirar y trasladar dinero entre sucursales y la sede principal'),
+    ('caja.anular',            'Anular movimientos de caja registrados (con auditoría)'),
     ('auditoria.ver',          'Consultar registro de auditoría del sistema')
 ON CONFLICT (nombre) DO NOTHING;
 

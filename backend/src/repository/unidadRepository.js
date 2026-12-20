@@ -2,7 +2,7 @@ const db = require('../database/db');
 const { extraerPaginacion } = require('../utils/paginacion');
 
 async function listarStock({ ubicacion = null, fk_producto = null, busqueda = null, solo_bajo = false } = {}) {
-  const filtros = [`v.estado_variante = 'A'`, `p.estado_prod = 'A'`];
+  const filtros = [`v.estado_variante = 'A'`, `p.estado_prod = 'A'`, `COALESCE(p.es_servicio, FALSE) = FALSE`];
   const params = [];
 
   if (fk_producto) {

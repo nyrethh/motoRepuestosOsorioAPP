@@ -3,6 +3,7 @@ const settingsStore = require('../config/settingsStore');
 const ventaRepository = require('../repository/ventaRepository');
 const clienteRepository = require('../repository/clienteRepository');
 const ubicacionRepository = require('../repository/ubicacionRepository');
+const productoRepository = require('../repository/productoRepository');
 const varianteRepository = require('../repository/varianteRepository');
 const auditoriaHelper = require('../utils/auditoriaHelper');
 const { siguienteNumero, normalizarSerial, normalizarSeriales, redondear } = require('../utils/numeracion');
@@ -334,9 +335,218 @@ async function anular(idVenta, actor, ip) {
   });
 }
 
+async function asegurarVarianteServicioGenerico(client) {
+  // 1. Buscar un producto activo marcado como servicio (priorizando SERV-REP)
+  const { rows: existentes } = await client.query(
+    `SELECT p.codigo, v.id_variante
+     FROM productos p
+     LEFT JOIN producto_variantes v ON v.fk_producto = p.codigo AND v.estado_variante = 'A'
+     WHERE COALESCE(p.es_servicio, FALSE) = TRUE AND p.estado_prod = 'A'
+     ORDER BY (p.codigo = 'SERV-REP') DESC, p.codigo ASC
+     LIMIT 1`
+  );
+
+  if (existentes.length) {
+    if (existentes[0].id_variante) {
+      return Number(existentes[0].id_variante);
+    }
+    const idVar = await varianteRepository.agregar(
+      {
+        fk_producto: existentes[0].codigo,
+        cilindrada: null,
+        color: null,
+        anio_modelo: null,
+        codigo_barras: null,
+        stock_minimo: 0,
+        estado_variante: 'A'
+      },
+      client
+    );
+    return Number(idVar);
+  }
+
+  // 2. Si no existe ningún producto servicio, crear automáticamente SERV-REP
+  const { rows: cats } = await client.query(
+    `SELECT id_categoria FROM categoria_productos
+     WHERE estado_cat = 'A'
+     ORDER BY (nombre ILIKE '%repuesto%' OR nombre ILIKE '%servicio%' OR nombre ILIKE '%accesorio%') DESC, id_categoria ASC
+     LIMIT 1`
+  );
+  const { rows: provs } = await client.query(
+    `SELECT id_proveedor FROM proveedores WHERE estado_prov = 'A' ORDER BY id_proveedor ASC LIMIT 1`
+  );
+  if (!cats.length || !provs.length) {
+    throw new AppError(
+      'Crea al menos una categoría y un proveedor activos para registrar ventas de servicios.',
+      400
+    );
+  }
+
+  const codigo = 'SERV-REP';
+  const { rows: yaCodigo } = await client.query('SELECT codigo FROM productos WHERE codigo = $1', [codigo]);
+  if (yaCodigo.length) {
+    await client.query(
+      "UPDATE productos SET es_servicio = TRUE, requiere_serial = FALSE, estado_prod = 'A' WHERE codigo = $1",
+      [codigo]
+    );
+  } else {
+    await productoRepository.agregar(
+      {
+        codigo,
+        nombre: 'Venta de Repuestos / Servicio',
+        descripcion: 'Ítem genérico sin control de inventario para ventas de repuestos y servicios',
+        fk_categoria: cats[0].id_categoria,
+        fk_proveedor: provs[0].id_proveedor,
+        requiere_serial: false,
+        precio_compra_base: 0,
+        precio_venta_base: 0,
+        estado_prod: 'A'
+      },
+      client
+    );
+    await productoRepository.actualizarEsServicio(codigo, true, client);
+  }
+
+  const { rows: vars } = await client.query(
+    "SELECT id_variante FROM producto_variantes WHERE fk_producto = $1 AND estado_variante = 'A' LIMIT 1",
+    [codigo]
+  );
+  if (vars.length) return Number(vars[0].id_variante);
+
+  const idVar = await varianteRepository.agregar(
+    {
+      fk_producto: codigo,
+      cilindrada: null,
+      color: null,
+      anio_modelo: null,
+      codigo_barras: null,
+      stock_minimo: 0,
+      estado_variante: 'A'
+    },
+    client
+  );
+  return Number(idVar);
+}
+
+async function crearRapida(datos, actor, ip) {
+  const fk_ubicacion_origen = resolverUbicacionOrigen(
+    actor,
+    datos.fk_ubicacion_origen || datos.ubicacion
+  );
+
+  const ubicacion = await ubicacionRepository.obtenerPorId(fk_ubicacion_origen);
+  if (!ubicacion) {
+    throw new AppError(`La ubicación "${fk_ubicacion_origen}" no existe.`, 400);
+  }
+
+  const moneda_base = String(settingsStore.leerConfiguracion().moneda_base || 'USD')
+    .trim()
+    .toUpperCase();
+
+  const concepto = String(datos.concepto || '').trim() || 'Venta de repuestos / servicio';
+
+  const pagoInicial = validarYCalcularPago(
+    {
+      moneda: datos.moneda || moneda_base,
+      metodo_pago: datos.metodo_pago || 'efectivo',
+      monto_recibido: datos.monto_recibido,
+      tasa_cambio: datos.tasa_cambio,
+      referencia: datos.referencia || null,
+      notas: concepto
+    },
+    moneda_base
+  );
+
+  const total_base = redondear(pagoInicial.monto_base, 2);
+  if (total_base <= 0) {
+    throw new AppError('El monto de la venta debe ser mayor a 0.', 400);
+  }
+
+  return db.withTransaction(async (client) => {
+    const fk_variante = await asegurarVarianteServicioGenerico(client);
+    const numero_venta = await siguienteNumero(client, {
+      tabla: 'ventas',
+      columna: 'numero_venta',
+      prefijo: 'V'
+    });
+    const numero_factura = await siguienteNumero(client, {
+      tabla: 'facturas',
+      columna: 'numero_factura',
+      prefijo: 'F'
+    });
+
+    const id_venta = await ventaRepository.agregarVenta(
+      {
+        numero_venta,
+        fk_cliente: null,
+        fk_usuario: actor.id_usuario,
+        fk_ubicacion_origen,
+        moneda_base,
+        subtotal: total_base,
+        impuesto: 0,
+        descuento: 0,
+        total_base,
+        tipo_pago: 'contado',
+        estado_venta: 'completada'
+      },
+      client
+    );
+
+    await ventaRepository.agregarDetalle(
+      {
+        fk_venta: id_venta,
+        fk_variante,
+        cantidad: 1,
+        precio_unitario_base: total_base,
+        subtotal_base: total_base,
+        serial: null
+      },
+      client
+    );
+
+    await ventaRepository.agregarPago(
+      {
+        fk_venta: id_venta,
+        fk_usuario: actor.id_usuario,
+        ...pagoInicial
+      },
+      client
+    );
+
+    await ventaRepository.agregarFactura(
+      {
+        numero_factura,
+        fk_venta: id_venta,
+        total_base,
+        estado_fact: 'pagada'
+      },
+      client
+    );
+
+    const venta = await ventaRepository.obtenerPorId(id_venta, client);
+    const detalles = await ventaRepository.obtenerDetalles(id_venta, client);
+    const pagos = await ventaRepository.obtenerPagos(id_venta, client);
+    const resultado = { ...venta, detalles, pagos };
+
+    await auditoriaHelper.registrar({
+      tabla: 'ventas',
+      operacion: 'INSERT',
+      idRegistro: id_venta,
+      datosAnteriores: null,
+      datosNuevos: resultado,
+      idUsuario: actor.id_usuario,
+      ip,
+      client
+    });
+
+    return resultado;
+  });
+}
+
 module.exports = {
   listar,
   obtenerDetalle,
   crear,
+  crearRapida,
   anular
 };

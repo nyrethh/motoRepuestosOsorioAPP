@@ -140,7 +140,8 @@ async function obtenerDetalles(idVenta, client = null) {
        va.color,
        va.anio_modelo,
        p.nombre AS producto_nombre,
-       p.requiere_serial
+       p.requiere_serial,
+       COALESCE(p.es_servicio, FALSE) AS es_servicio
      FROM detalle_ventas dv
      JOIN producto_variantes va ON va.id_variante = dv.fk_variante
      JOIN productos p ON p.codigo = va.fk_producto

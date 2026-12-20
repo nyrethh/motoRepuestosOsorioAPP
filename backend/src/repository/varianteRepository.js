@@ -1,6 +1,6 @@
 const db = require('../database/db');
 
-async function listar({ fk_producto = null, estado = null, busqueda = null, codigo_barras = null, ubicacion = null } = {}) {
+async function listar({ fk_producto = null, estado = null, busqueda = null, codigo_barras = null, ubicacion = null, excluir_servicios = null } = {}) {
   const filtros = [];
   const params = [];
 
@@ -15,6 +15,9 @@ async function listar({ fk_producto = null, estado = null, busqueda = null, codi
   if (codigo_barras) {
     params.push(codigo_barras);
     filtros.push(`v.codigo_barras = $${params.length}`);
+  }
+  if (String(excluir_servicios) === 'true' || excluir_servicios === true) {
+    filtros.push('COALESCE(p.es_servicio, FALSE) = FALSE');
   }
   if (busqueda) {
     params.push(`%${busqueda}%`);
@@ -35,6 +38,7 @@ async function listar({ fk_producto = null, estado = null, busqueda = null, codi
        v.*,
        p.nombre AS producto_nombre,
        p.requiere_serial,
+       COALESCE(p.es_servicio, FALSE) AS es_servicio,
        p.precio_compra_base,
        p.precio_venta_base,
        p.estado_prod,
@@ -51,7 +55,7 @@ async function listar({ fk_producto = null, estado = null, busqueda = null, codi
      ${where}
      GROUP BY v.id_variante, v.fk_producto, v.cilindrada, v.color, v.anio_modelo,
               v.codigo_barras, v.stock_minimo, v.estado_variante,
-              p.nombre, p.requiere_serial, p.precio_compra_base, p.precio_venta_base, p.estado_prod,
+              p.nombre, p.requiere_serial, p.es_servicio, p.precio_compra_base, p.precio_venta_base, p.estado_prod,
               c.nombre
      ORDER BY v.id_variante ASC`,
     params
@@ -66,6 +70,7 @@ async function obtenerPorId(idVariante, client = null) {
        v.*,
        p.nombre AS producto_nombre,
        p.requiere_serial,
+       COALESCE(p.es_servicio, FALSE) AS es_servicio,
        p.precio_compra_base,
        p.precio_venta_base,
        p.estado_prod,
@@ -78,7 +83,7 @@ async function obtenerPorId(idVariante, client = null) {
      JOIN productos p ON p.codigo = v.fk_producto
      LEFT JOIN stock s ON s.fk_variante = v.id_variante
      WHERE v.id_variante = $1
-     GROUP BY v.id_variante, p.nombre, p.requiere_serial, p.precio_compra_base, p.precio_venta_base, p.estado_prod`,
+     GROUP BY v.id_variante, p.nombre, p.requiere_serial, p.es_servicio, p.precio_compra_base, p.precio_venta_base, p.estado_prod`,
     [idVariante]
   );
   return rows[0] || null;

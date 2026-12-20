@@ -80,7 +80,7 @@ globalThis.LiveProductSearch = (function () {
       chip.innerHTML = `
         <div class="selected-product-info">
           <strong>${labelMain}</strong>
-          <small>${selected.requiere_serial ? 'Moto (requiere serial)' : 'Accesorio / Repuesto'}</small>
+          <small>${selected.es_servicio ? 'Servicio / Venta genérica (sin inventario)' : selected.requiere_serial ? 'Moto (requiere serial)' : 'Accesorio / Repuesto'}</small>
         </div>
         <button type="button" class="selected-product-remove" aria-label="Quitar producto seleccionado">
           Quitar <span aria-hidden="true">×</span>
@@ -137,9 +137,12 @@ globalThis.LiveProductSearch = (function () {
       list.innerHTML = currentMatches
         .map((v, idx) => {
           const desc = describirVariante(v);
-          const badge = v.requiere_serial
-            ? '<span class="badge">Moto</span>'
-            : '<span class="badge warn">Accesorio</span>';
+          const badge = v.es_servicio
+            ? '<span class="badge-ok">Servicio</span>'
+            : v.requiere_serial
+              ? '<span class="badge">Moto</span>'
+              : '<span class="badge warn">Accesorio</span>';
+          const stockTxt = v.es_servicio ? 'Sin inventario' : `Stock: ${num(v.stock_total)}`;
           return `
             <button
               type="button"
@@ -154,7 +157,7 @@ globalThis.LiveProductSearch = (function () {
               </div>
               <div class="live-search-item-meta">
                 ${badge}
-                <small>Stock: ${num(v.stock_total)}</small>
+                <small>${stockTxt}</small>
               </div>
             </button>
           `;
@@ -244,4 +247,249 @@ globalThis.LiveProductSearch = (function () {
   }
 
   return { mount, describirVariante, tituloVariante };
+})();
+
+/* Buscador en vivo reutilizable para Proveedores (reemplaza <select> largos) */
+globalThis.LiveProviderSearch = (function () {
+  function normalizar(texto) {
+    return String(texto || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function mount(container, {
+    items = [],
+    selectedId = null,
+    name = 'fk_proveedor',
+    label = '',
+    placeholder = 'Buscar proveedor por nombre o RIF…',
+    disabled = false,
+    onSelect = () => {},
+    onClear = () => {}
+  } = {}) {
+    let lista = Array.isArray(items) ? [...items] : [];
+    let selected = null;
+    let isDisabled = Boolean(disabled);
+    let activeIndex = -1;
+    let currentMatches = [];
+    const uid = 'lprs-' + Math.random().toString(36).slice(2, 8);
+
+    container.innerHTML = `
+      <div class="live-search" id="${uid}">
+        ${label ? `<label class="live-search-label" for="${uid}-input">${esc(label)}</label>` : ''}
+        <input type="hidden" name="${esc(name)}" id="${uid}-hidden" value="">
+        <div class="live-search-control" id="${uid}-ctrl">
+          <input
+            type="search"
+            id="${uid}-input"
+            class="live-search-input"
+            placeholder="${esc(placeholder)}"
+            autocomplete="off"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="${uid}-list"
+          >
+          <div id="${uid}-list" class="live-search-results" role="listbox" hidden></div>
+        </div>
+        <div id="${uid}-chip" class="selected-product-chip" hidden></div>
+      </div>
+    `;
+
+    const root = container.querySelector(`#${uid}`);
+    const hiddenInput = root.querySelector(`#${uid}-hidden`);
+    const ctrl = root.querySelector(`#${uid}-ctrl`);
+    const input = root.querySelector(`#${uid}-input`);
+    const list = root.querySelector(`#${uid}-list`);
+    const chip = root.querySelector(`#${uid}-chip`);
+
+    function hideList() {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      activeIndex = -1;
+    }
+
+    function renderSelected() {
+      if (!selected) {
+        hiddenInput.value = '';
+        chip.hidden = true;
+        chip.innerHTML = '';
+        ctrl.hidden = false;
+        input.disabled = isDisabled;
+        return;
+      }
+      hiddenInput.value = String(selected.id_proveedor);
+      ctrl.hidden = true;
+      const docTxt = selected.numero_documento
+        ? `${ErpUI?.formatTipoDoc ? ErpUI.formatTipoDoc(selected.tipo_documento) + ': ' : ''}${selected.numero_documento}`
+        : 'Sin documento';
+      chip.innerHTML = `
+        <div class="selected-product-info">
+          <strong>${esc(selected.nombre_o_empresa)}</strong>
+          <small>${esc(docTxt)}${selected.telefono ? ' · ' + esc(selected.telefono) : ''}</small>
+        </div>
+        ${
+          isDisabled
+            ? ''
+            : `<button type="button" class="selected-product-remove" aria-label="Cambiar proveedor">
+                 Cambiar <span aria-hidden="true">×</span>
+               </button>`
+        }
+      `;
+      chip.hidden = false;
+      const btnRm = chip.querySelector('.selected-product-remove');
+      if (btnRm) {
+        btnRm.onclick = () => {
+          clear({ focus: true });
+        };
+      }
+    }
+
+    function selectItem(item, { silent = false } = {}) {
+      selected = item || null;
+      input.value = '';
+      hideList();
+      renderSelected();
+      if (!silent && selected) onSelect(selected);
+    }
+
+    function selectById(id, opts = {}) {
+      const found = lista.find((p) => Number(p.id_proveedor) === Number(id)) || null;
+      selectItem(found, opts);
+    }
+
+    function clear({ focus = false, silent = false } = {}) {
+      selected = null;
+      input.value = '';
+      hideList();
+      renderSelected();
+      if (!silent) onClear();
+      if (focus && !isDisabled) input.focus();
+    }
+
+    function filterItems(query) {
+      const q = normalizar(query);
+      if (!q) return lista.slice(0, 12);
+      const terms = q.split(/\s+/).filter(Boolean);
+      return lista
+        .filter((p) => {
+          const hay = normalizar(
+            `${p.nombre_o_empresa || ''} ${p.numero_documento || ''} ${p.telefono || ''} ${p.email || ''}`
+          );
+          return terms.every((t) => hay.includes(t));
+        })
+        .slice(0, 15);
+    }
+
+    function renderMatches() {
+      if (isDisabled) return;
+      currentMatches = filterItems(input.value);
+      activeIndex = currentMatches.length ? 0 : -1;
+
+      if (!currentMatches.length) {
+        list.innerHTML = '<div class="live-search-empty">No se encontraron proveedores coincidentes.</div>';
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        return;
+      }
+
+      list.innerHTML = currentMatches
+        .map(
+          (p, idx) => `
+          <button
+            type="button"
+            role="option"
+            class="live-search-item"
+            data-idx="${idx}"
+            aria-selected="${idx === activeIndex ? 'true' : 'false'}"
+          >
+            <div class="live-search-item-main">
+              <strong>${esc(p.nombre_o_empresa)}</strong>
+              <span>${esc(p.numero_documento || 'Sin documento')}${p.telefono ? ' · ' + esc(p.telefono) : ''}</span>
+            </div>
+          </button>`
+        )
+        .join('');
+
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+
+      list.querySelectorAll('.live-search-item').forEach((btn) => {
+        btn.onmousedown = (e) => {
+          e.preventDefault();
+          const item = currentMatches[Number(btn.dataset.idx)];
+          if (item) selectItem(item);
+        };
+      });
+    }
+
+    function updateHighlight() {
+      list.querySelectorAll('.live-search-item').forEach((btn, idx) => {
+        const isSel = idx === activeIndex;
+        btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        if (isSel) btn.scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    input.addEventListener('input', () => renderMatches());
+    input.addEventListener('focus', () => renderMatches());
+    input.addEventListener('keydown', (e) => {
+      if (list.hidden && e.key === 'ArrowDown') {
+        e.preventDefault();
+        renderMatches();
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIndex = (activeIndex + 1) % currentMatches.length;
+          updateHighlight();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+          updateHighlight();
+        }
+      } else if (e.key === 'Enter') {
+        if (!list.hidden && activeIndex >= 0 && currentMatches[activeIndex]) {
+          e.preventDefault();
+          selectItem(currentMatches[activeIndex]);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        hideList();
+      }
+    });
+
+    const onOutsideClick = (e) => {
+      if (!root.contains(e.target)) hideList();
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+
+    if (selectedId) {
+      selectById(selectedId, { silent: true });
+    } else {
+      renderSelected();
+    }
+
+    return {
+      getSelected: () => selected,
+      getValue: () => (selected ? Number(selected.id_proveedor) : null),
+      setItems: (newItems) => {
+        lista = Array.isArray(newItems) ? [...newItems] : [];
+      },
+      selectById,
+      setDisabled: (flag) => {
+        isDisabled = Boolean(flag);
+        renderSelected();
+      },
+      clear,
+      focus: () => input.focus(),
+      destroy: () => document.removeEventListener('mousedown', onOutsideClick)
+    };
+  }
+
+  return { mount };
 })();

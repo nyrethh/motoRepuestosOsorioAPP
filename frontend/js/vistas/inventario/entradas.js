@@ -119,8 +119,10 @@ globalThis.VistaEntradas = (function () {
             <td data-label="Saldo">${money(c.saldo_base)}</td>
             <td data-label="Estado"><span class="${c.estado_compra === 'completada' ? 'badge-ok' : 'badge-err'}">${esc(c.estado_compra)}</span></td>
             <td data-label="Acciones" class="row-actions">
-              <button type="button" class="button secondary small" data-ver-compra="${c.id_compra}">Ver</button>
-              ${puedeAnular && c.estado_compra === 'completada' ? `<button type="button" class="button secondary small" data-anular-compra="${c.id_compra}" data-num="${esc(c.numero_compra)}">Anular</button>` : ''}
+              <div class="icon-action-group">
+                <button type="button" class="icon-action-btn" data-ver-compra="${c.id_compra}" title="Ver detalle" aria-label="Ver detalle">${ErpIcon('eye', 16)}</button>
+                ${puedeAnular && c.estado_compra === 'completada' ? `<button type="button" class="icon-action-btn danger" data-anular-compra="${c.id_compra}" data-num="${esc(c.numero_compra)}" title="Anular compra" aria-label="Anular compra">${ErpIcon('ban', 16)}</button>` : ''}
+              </div>
             </td>
           </tr>`
           )
@@ -131,9 +133,14 @@ globalThis.VistaEntradas = (function () {
       });
       tb.querySelectorAll('[data-anular-compra]').forEach((b) => {
         b.onclick = async () => {
-          if (!confirm(`¿Anular comercialmente la compra ${b.dataset.num}?\n\nLa anulación no descuenta stock (kardex inmutable).`)) {
-            return;
-          }
+          const okConf = await ErpAlert.confirmar({
+            titulo: `¿Anular compra ${b.dataset.num}?`,
+            mensaje: 'Esta acción marcará la orden de compra como anulada.',
+            detalle: 'La anulación comercial no descuenta el stock ya ingresado (kardex inmutable).',
+            textoConfirmar: 'Sí, anular compra',
+            peligro: true
+          });
+          if (!okConf) return;
           try {
             await ErpApi.post(`/compras/${b.dataset.anularCompra}/anular`, {});
             toast('Compra anulada comercialmente.');
@@ -309,7 +316,7 @@ globalThis.VistaEntradas = (function () {
     const [ubicRes, provRes, varRes, tasasRes] = await Promise.all([
       ubicacionesParam ? Promise.resolve({ data: ubicacionesParam }) : ErpApi.get('/ubicaciones'),
       ErpApi.get('/proveedores?estado=A'),
-      ErpApi.get('/variantes?estado=A'),
+      ErpApi.get('/variantes?estado=A&excluir_servicios=true'),
       ErpApi.get('/cxp/ultima-tasa', { silent403: true }).catch(() => ({ data: {} }))
     ]);
 
@@ -345,11 +352,8 @@ globalThis.VistaEntradas = (function () {
               ${puedeCrearProveedor ? `<button type="button" class="inline-link" id="btn-toggle-quick-prov">+ Nuevo proveedor</button>` : ''}
             </div>
           </div>
-          <div class="form-grid" style="gap:12px">
-            <select id="ent-m-proveedor" name="fk_proveedor" required>
-              <option value="">Selecciona o registra un proveedor…</option>
-              ${proveedores.map((p) => `<option value="${p.id_proveedor}">${esc(p.nombre_o_empresa)}${p.numero_documento ? ' · ' + esc(p.numero_documento) : ''}</option>`).join('')}
-            </select>
+          <div class="form-grid" style="gap:12px;align-items:start">
+            <div id="ent-m-prov-search"></div>
             <select id="ent-m-tipo-pago" name="tipo_pago" aria-label="Tipo de pago">
               <option value="credito">Pago: Crédito (CxP)</option>
               <option value="contado">Pago: Contado</option>
@@ -518,7 +522,11 @@ globalThis.VistaEntradas = (function () {
       { maxWidth: '600px' }
     );
 
-    const selProveedor = $('#ent-m-proveedor');
+    const provSearch = LiveProviderSearch.mount($('#ent-m-prov-search'), {
+      items: proveedores,
+      name: 'fk_proveedor',
+      placeholder: 'Buscar proveedor por nombre o RIF…'
+    });
     const selTipoPago = $('#ent-m-tipo-pago');
     const selMoneda = $('#ent-m-moneda');
     const inpTasa = $('#ent-m-tasa');
@@ -682,7 +690,7 @@ globalThis.VistaEntradas = (function () {
 
     const renderQueue = () => {
       const hasQueue = entradasLote.length > 0;
-      selProveedor.disabled = hasQueue;
+      provSearch.setDisabled(hasQueue);
       provLockBadge.hidden = !hasQueue;
 
       if (!hasQueue) {
@@ -805,11 +813,8 @@ globalThis.VistaEntradas = (function () {
           });
           const nuevo = res.data;
           proveedores.push(nuevo);
-          const opt = document.createElement('option');
-          opt.value = nuevo.id_proveedor;
-          opt.textContent = `${nuevo.nombre_o_empresa} · ${nuevo.numero_documento}`;
-          selProveedor.appendChild(opt);
-          selProveedor.value = String(nuevo.id_proveedor);
+          provSearch.setItems(proveedores);
+          provSearch.selectById(nuevo.id_proveedor);
           $('#qp-nombre').value = '';
           $('#qp-doc').value = '';
           $('#qp-tel').value = '';
@@ -826,7 +831,7 @@ globalThis.VistaEntradas = (function () {
 
     // Valida y extrae la entrada actualmente llenada en el formulario
     const leerEntradaActual = () => {
-      if (!selProveedor.value) {
+      if (!provSearch.getValue()) {
         throw new Error('Primero selecciona o registra un proveedor.');
       }
       if (!varianteSeleccionada) {
@@ -920,7 +925,7 @@ globalThis.VistaEntradas = (function () {
         }
       }
 
-      const fk_proveedor = Number(selProveedor.value);
+      const fk_proveedor = Number(provSearch.getValue());
       const tipo_pago = selTipoPago.value;
 
       // Agrupar por destino (si todas van al mismo destino, se envía 1 sola compra atómica)

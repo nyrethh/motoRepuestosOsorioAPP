@@ -1,6 +1,6 @@
 const db = require('../database/db');
 
-async function listar({ estado = null, busqueda = null, fk_categoria = null, requiere_serial = null } = {}) {
+async function listar({ estado = null, busqueda = null, fk_categoria = null, requiere_serial = null, es_servicio = null } = {}) {
   const filtros = [];
   const params = [];
 
@@ -20,11 +20,16 @@ async function listar({ estado = null, busqueda = null, fk_categoria = null, req
     params.push(String(requiere_serial) === 'true');
     filtros.push(`p.requiere_serial = $${params.length}`);
   }
+  if (es_servicio !== null && es_servicio !== undefined && es_servicio !== '') {
+    params.push(String(es_servicio) === 'true');
+    filtros.push(`COALESCE(p.es_servicio, FALSE) = $${params.length}`);
+  }
 
   const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
   const { rows } = await db.query(
     `SELECT
        p.*,
+       COALESCE(p.es_servicio, FALSE) AS es_servicio,
        c.nombre AS categoria_nombre,
        pr.nombre_o_empresa AS proveedor_nombre,
        (
@@ -32,7 +37,7 @@ async function listar({ estado = null, busqueda = null, fk_categoria = null, req
          FROM producto_variantes v
          WHERE v.fk_producto = p.codigo AND v.estado_variante = 'A'
        ) AS variantes_activas
-     FROM productos_listado() p
+     FROM productos p
      JOIN categoria_productos c ON c.id_categoria = p.fk_categoria
      JOIN proveedores pr ON pr.id_proveedor = p.fk_proveedor
      ${where}
@@ -130,11 +135,20 @@ async function listarHistorialPrecios(codigo) {
   return rows;
 }
 
+async function actualizarEsServicio(codigo, esServicio, client = null) {
+  const executor = client || db;
+  await executor.query(
+    'UPDATE productos SET es_servicio = $2 WHERE codigo = $1',
+    [codigo, Boolean(esServicio)]
+  );
+}
+
 module.exports = {
   listar,
   obtenerPorCodigo,
   agregar,
   modificar,
+  actualizarEsServicio,
   registrarHistorialPrecio,
   listarHistorialPrecios
 };

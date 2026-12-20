@@ -10,6 +10,7 @@ const navs = [
   ['dashboard', 'chart-pie', 'Vista general', () => tienePermiso('dashboard.ver')],
   ['ventas', 'cart', 'Ventas', () => tienePermiso('ventas.ver')],
   ['cxc', 'wallet', 'Cuentas por cobrar', () => tienePermiso('cxc.ver')],
+  ['caja', 'receipt', 'Caja y tesorería', () => tienePermiso('caja.ver')],
   ['compras', 'inbox', 'Entradas / compras', () => tienePermiso('compras.ver')],
   ['cxp', 'receipt', 'Cuentas por pagar', () => tienePermiso('cxp.ver')],
   ['inventario', 'archive', 'Inventario', () => tienePermiso('inventario.ver')],
@@ -23,12 +24,14 @@ const navs = [
   ['roles', 'shield', 'Roles y permisos', () => tienePermiso('roles.ver')],
   ['ubicaciones', 'map-pin', 'Ubicaciones', () => tienePermiso('usuarios.ver')],
   ['auditoria', 'clipboard-list', 'Auditoría', () => tienePermiso('auditoria.ver')],
-  ['configuracion', 'cog', 'Configuración', () => tienePermiso('roles.editar')]
+  ['configuracion', 'cog', 'Configuración', () => tienePermiso('roles.editar')],
+  ['ayuda', 'question', 'Ayuda / Manual', () => true]
 ];
 
 const navGroups = [
   { id: 'ventas', icon: 'shopping-bag', label: 'Ventas y cobros', items: ['ventas', 'cxc'] },
   { id: 'compras', icon: 'truck', label: 'Compras y pagos', items: ['compras', 'cxp'] },
+  { id: 'caja', icon: 'wallet', label: 'Caja y tesorería', items: ['caja'] },
   { id: 'inventario', icon: 'layers', label: 'Inventario', items: ['inventario', 'traslados', 'productos', 'seriales'] },
   { id: 'contactos', icon: 'address-book', label: 'Contactos', items: ['clientes', 'proveedores'] },
   {
@@ -42,6 +45,7 @@ const navGroups = [
 const navGroupsOpen = {
   ventas: false,
   compras: false,
+  caja: false,
   inventario: false,
   contactos: false,
   administracion: false
@@ -99,7 +103,7 @@ function renderSidebarNav() {
       </div>`;
     })
     .join('');
-  return `${renderNavItem('dashboard')}${groupsHtml}`;
+  return `${renderNavItem('dashboard')}${groupsHtml}${renderNavItem('ayuda')}`;
 }
 
 function setMenu(abierto) {
@@ -274,6 +278,7 @@ async function renderCurrentPage() {
       traslados: VistaTraslados.render,
       cxc: VistaCxC.render,
       cxp: VistaCxP.render,
+      caja: VistaCaja.render,
       inventario: VistaStock.render,
       seriales: VistaSeriales.render,
       productos: VistaProductos.render,
@@ -284,7 +289,8 @@ async function renderCurrentPage() {
       ubicaciones: VistaUbicaciones.render,
       reportes: VistaReportes.render,
       auditoria: VistaAuditoria.render,
-      configuracion: VistaConfiguracion.render
+      configuracion: VistaConfiguracion.render,
+      ayuda: VistaAyuda.render
     };
     const fn = rutas[page];
     if (fn) await fn(main);

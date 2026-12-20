@@ -111,10 +111,96 @@ globalThis.ErpAlert = (function () {
     return res;
   }
 
+  /**
+   * Diálogo de confirmación estilizado con la paleta del sistema (reemplaza window.confirm).
+   * Devuelve una Promise<boolean>.
+   */
+  function confirmar({
+    titulo = '¿Estás seguro?',
+    mensaje = '',
+    detalle = '',
+    textoConfirmar = 'Sí, confirmar',
+    textoCancelar = 'Cancelar',
+    peligro = true
+  } = {}) {
+    return new Promise((resolve) => {
+      let resuelto = false;
+      const finalizar = (valor) => {
+        if (resuelto) return;
+        resuelto = true;
+        closeModal();
+        resolve(valor);
+      };
+
+      const icono = peligro ? ICONOS.error : ICONOS.warning;
+
+      openModal(
+        `
+        <div class="erp-confirm-dialog">
+          <div class="erp-confirm-head">
+            <span class="erp-confirm-icon ${peligro ? '' : 'info'}">${icono}</span>
+            <div>
+              <h2>${esc(titulo)}</h2>
+              ${mensaje ? `<p>${esc(mensaje)}</p>` : ''}
+            </div>
+          </div>
+
+          ${
+            detalle
+              ? html({
+                  tipo: peligro ? 'error' : 'warning',
+                  titulo: '',
+                  mensaje: detalle,
+                  dismissible: false
+                })
+              : ''
+          }
+
+          <div class="form-footer" style="margin-top:4px">
+            <button type="button" class="button secondary" id="erp-confirm-cancel">${esc(textoCancelar)}</button>
+            <button type="button" class="button ${peligro ? 'danger' : ''}" id="erp-confirm-ok">${esc(textoConfirmar)}</button>
+          </div>
+        </div>
+        `,
+        { maxWidth: '440px' }
+      );
+
+      const btnCancel = document.getElementById('erp-confirm-cancel');
+      const btnOk = document.getElementById('erp-confirm-ok');
+      const modalBackdrop = document.getElementById('modal');
+
+      if (btnCancel) btnCancel.onclick = () => finalizar(false);
+      if (btnOk) btnOk.onclick = () => finalizar(true);
+
+      const onKey = (e) => {
+        if (e.key === 'Escape') {
+          document.removeEventListener('keydown', onKey);
+          finalizar(false);
+        }
+      };
+      document.addEventListener('keydown', onKey);
+
+      if (modalBackdrop) {
+        const prevClick = modalBackdrop.onclick;
+        modalBackdrop.onclick = (e) => {
+          if (e.target === modalBackdrop) {
+            document.removeEventListener('keydown', onKey);
+            finalizar(false);
+            return;
+          }
+          if (typeof prevClick === 'function') prevClick(e);
+        };
+      }
+
+      setTimeout(() => btnCancel?.focus(), 40);
+    });
+  }
+
   return {
     html,
     renderLista,
     evaluarTasaAtipica,
-    mostrarAlertaTasa
+    mostrarAlertaTasa,
+    confirmar
   };
 })();

@@ -161,7 +161,7 @@ globalThis.VistaTraslados = (function () {
   async function abrirModalRegistrarTraslado(ubicacionesParam = null) {
     const [ubicRes, varRes] = await Promise.all([
       ubicacionesParam ? Promise.resolve({ data: ubicacionesParam }) : ErpApi.get('/ubicaciones'),
-      ErpApi.get('/variantes?estado=A')
+      ErpApi.get('/variantes?estado=A&excluir_servicios=true')
     ]);
     const ubicaciones = ubicRes.data || [];
     const variantes = varRes.data || [];

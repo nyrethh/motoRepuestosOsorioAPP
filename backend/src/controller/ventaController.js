@@ -43,6 +43,15 @@ async function crear(req, res, next) {
   }
 }
 
+async function crearRapida(req, res, next) {
+  try {
+    const data = await ventaService.crearRapida(req.body, req.usuario, obtenerIp(req));
+    return creado(res, data, 'Venta rápida de repuestos/servicio registrada correctamente');
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function anular(req, res, next) {
   try {
     const id = parseInt(req.params.id, 10);
@@ -61,5 +70,6 @@ module.exports = {
   listar,
   obtener,
   crear,
+  crearRapida,
   anular
 };

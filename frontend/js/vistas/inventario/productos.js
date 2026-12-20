@@ -26,7 +26,7 @@ globalThis.VistaProductos = (function () {
     ]);
 
     const productosBase = prodRes.data || [];
-    const variantesBase = varRes.data || [];
+    const variantesBase = (varRes.data || []).filter((v) => !v.es_servicio);
     const categorias = catRes.data || [];
     const proveedores = provRes.data || [];
 
@@ -70,7 +70,7 @@ globalThis.VistaProductos = (function () {
             </td>
             <td data-label="Categoría">${esc(p.categoria_nombre || '—')}</td>
             <td data-label="Control">
-              <span class="${p.requiere_serial ? 'badge' : 'badge warn'}">${p.requiere_serial ? 'Moto (serial)' : 'Accesorio'}</span>
+              <span class="${p.es_servicio ? 'badge-ok' : p.requiere_serial ? 'badge' : 'badge warn'}">${p.es_servicio ? 'Servicio (sin stock)' : p.requiere_serial ? 'Moto (serial)' : 'Accesorio'}</span>
             </td>
             <td data-label="P. Compra">${money(p.precio_compra_base)}</td>
             <td data-label="P. Venta"><strong>${money(p.precio_venta_base)}</strong></td>
@@ -183,7 +183,8 @@ globalThis.VistaProductos = (function () {
       const lista = productosBase.filter((p) => {
         if (estado && p.estado_prod !== estado) return false;
         if (tipo === 'moto' && !p.requiere_serial) return false;
-        if (tipo === 'accesorio' && p.requiere_serial) return false;
+        if (tipo === 'accesorio' && (p.requiere_serial || p.es_servicio)) return false;
+        if (tipo === 'servicio' && !p.es_servicio) return false;
         if (q) {
           const hay = [p.codigo, p.nombre, p.categoria_nombre, p.proveedor_nombre, p.descripcion]
             .join(' ')
@@ -302,7 +303,7 @@ globalThis.VistaProductos = (function () {
           p.nombre,
           p.categoria_nombre,
           p.proveedor_nombre,
-          p.requiere_serial ? 'Moto (serial)' : 'Accesorio',
+          p.es_servicio ? 'Servicio (sin stock)' : p.requiere_serial ? 'Moto (serial)' : 'Accesorio',
           p.precio_compra_base,
           p.precio_venta_base,
           p.estado_prod === 'A' ? 'Activo' : 'Inactivo'
@@ -362,11 +363,10 @@ globalThis.VistaProductos = (function () {
               ${categorias.map((c) => `<option value="${c.id_categoria}" ${prod?.fk_categoria === c.id_categoria ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
             </select>
           </label>
-          <label>Proveedor principal
-            <select name="fk_proveedor" required>
-              ${proveedores.map((p) => `<option value="${p.id_proveedor}" ${prod?.fk_proveedor === p.id_proveedor ? 'selected' : ''}>${esc(p.nombre_o_empresa)}</option>`).join('')}
-            </select>
-          </label>
+          <div>
+            <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px">Proveedor principal</div>
+            <div id="prod-prov-search"></div>
+          </div>
         </div>
 
         <div class="form-grid">
@@ -379,9 +379,10 @@ globalThis.VistaProductos = (function () {
         </div>
 
         <label>Tipo de control de inventario
-          <select name="requiere_serial">
-            <option value="true" ${prod?.requiere_serial !== false ? 'selected' : ''}>Moto (requiere serial único por unidad)</option>
-            <option value="false" ${prod?.requiere_serial === false ? 'selected' : ''}>Accesorio / Repuesto (control por cantidad)</option>
+          <select name="tipo_control">
+            <option value="moto" ${!prod?.es_servicio && prod?.requiere_serial !== false ? 'selected' : ''}>Moto (requiere serial único por unidad)</option>
+            <option value="accesorio" ${!prod?.es_servicio && prod?.requiere_serial === false ? 'selected' : ''}>Accesorio / Repuesto (control por cantidad en stock)</option>
+            <option value="servicio" ${prod?.es_servicio ? 'selected' : ''}>Servicio / Venta genérica (NO controla inventario ni stock)</option>
           </select>
         </label>
 
@@ -396,18 +397,35 @@ globalThis.VistaProductos = (function () {
       { maxWidth: '580px' }
     );
 
+    const provSearch = LiveProviderSearch.mount($('#prod-prov-search'), {
+      items: proveedores,
+      selectedId: prod?.fk_proveedor || null,
+      name: 'fk_proveedor',
+      placeholder: 'Buscar proveedor por nombre o RIF…'
+    });
+
     $('#form-prod').onsubmit = async (e) => {
       e.preventDefault();
       const errBox = $('#prod-err');
       errBox.style.display = 'none';
       const fd = new FormData(e.target);
+      const fk_proveedor = provSearch.getValue();
+      if (!fk_proveedor) {
+        errBox.textContent = 'Selecciona un proveedor principal.';
+        errBox.style.display = 'block';
+        provSearch.focus();
+        return;
+      }
+      const tipoControl = String(fd.get('tipo_control') || 'moto');
+      const esServicio = tipoControl === 'servicio';
       const body = {
         codigo: String(fd.get('codigo')).trim().toUpperCase(),
         nombre: String(fd.get('nombre')).trim(),
         descripcion: String(fd.get('descripcion') || '').trim() || null,
         fk_categoria: Number(fd.get('fk_categoria')),
-        fk_proveedor: Number(fd.get('fk_proveedor')),
-        requiere_serial: fd.get('requiere_serial') === 'true',
+        fk_proveedor,
+        requiere_serial: tipoControl === 'moto',
+        es_servicio: esServicio,
         precio_compra_base: Number(fd.get('precio_compra_base')),
         precio_venta_base: Number(fd.get('precio_venta_base'))
       };
@@ -430,7 +448,9 @@ globalThis.VistaProductos = (function () {
   }
 
   function abrirModalVariante(productos, variante = null) {
-    const activos = productos.filter((p) => p.estado_prod === 'A' || p.codigo === variante?.fk_producto);
+    const activos = productos.filter(
+      (p) => !p.es_servicio && (p.estado_prod === 'A' || p.codigo === variante?.fk_producto)
+    );
     const esEdicion = !!variante;
 
     openModal(

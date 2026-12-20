@@ -10,7 +10,8 @@ async function listar(req, res, next) {
         estado: req.query.estado || null,
         busqueda: req.query.busqueda || null,
         codigo_barras: req.query.codigo_barras || null,
-        ubicacion: req.query.ubicacion || null
+        ubicacion: req.query.ubicacion || null,
+        excluir_servicios: req.query.excluir_servicios
       },
       req.usuario
     );

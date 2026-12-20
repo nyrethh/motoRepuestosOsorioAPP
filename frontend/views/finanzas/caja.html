@@ -1,0 +1,118 @@
+<div class="heading">
+  <div>
+    <h1>Caja y tesorería</h1>
+    <p>Controla el dinero real por sucursal y moneda generado por tus ventas, registra gastos de caja chica y retiros hacia la sede principal.</p>
+  </div>
+  <div class="inline-actions" style="flex-wrap:wrap">
+    <button type="button" class="button" id="btn-caja-traslado" hidden>⇄ Retirar dinero a Principal</button>
+    <button type="button" class="button secondary" id="btn-caja-egreso" hidden>− Registrar gasto / pago</button>
+    <button type="button" class="button secondary small" id="btn-caja-fondo" hidden>+ Fondo inicial</button>
+  </div>
+</div>
+
+<section class="panel" id="caja-branch-bar" style="margin-bottom:18px;padding:12px 16px" hidden>
+  <div id="caja-branch-pills-wrap" hidden>
+    <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em">
+      Caja por sucursal
+    </div>
+    <div class="rep-branch-pills" id="caja-branch-pills"></div>
+  </div>
+  <div id="caja-branch-fija" hidden>
+    <span class="badge" id="caja-branch-fija-label"></span>
+  </div>
+</section>
+
+<div class="stats" style="margin-bottom:20px">
+  <div class="stat featured">
+    <div class="stat-top"><span>Saldo en Dólares (USD)</span><span class="stat-icon">$</span></div>
+    <div class="stat-number" id="caja-kpi-usd">USD 0,00</div>
+    <div class="stat-note" id="caja-kpi-sub-usd">Efectivo, Zelle y otros en USD</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Saldo en Pesos (COP)</span><span class="stat-icon">$</span></div>
+    <div class="stat-number" id="caja-kpi-cop">COP 0,00</div>
+    <div class="stat-note">Disponible en caja</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Saldo en Bolívares (VES)</span><span class="stat-icon">Bs</span></div>
+    <div class="stat-number" id="caja-kpi-ves">VES 0,00</div>
+    <div class="stat-note">Efectivo, Pago Móvil y transf.</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><span>Saldo en USDT</span><span class="stat-icon">₮</span></div>
+    <div class="stat-number" id="caja-kpi-usdt">USDT 0,00</div>
+    <div class="stat-note">Binance / cripto</div>
+  </div>
+</div>
+
+<section class="panel" style="margin-bottom:20px">
+  <div class="panel-head">
+    <div>
+      <h2>Detalle de saldos por sede y método de pago</h2>
+      <p class="caption">Incluye cobros de ventas (motos y servicios/repuestos), gastos de caja chica y retiros entre sedes.</p>
+    </div>
+  </div>
+  <div class="rep-branch-grid" id="caja-saldos-grid">
+    <div class="empty">Cargando saldos de caja…</div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Movimientos de caja</h2>
+      <p class="caption">Historial auditado de gastos de caja chica, retiros hacia la sede principal y fondos iniciales.</p>
+    </div>
+    <button type="button" class="button secondary small" id="btn-caja-csv">↓ Exportar CSV</button>
+  </div>
+
+  <div class="toolbar toolbar-entradas">
+    <div class="search-input-wrap search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input type="search" id="caja-q" placeholder="Buscar por N°, concepto, categoría o responsable…">
+    </div>
+    <select id="caja-tipo" aria-label="Tipo de movimiento">
+      <option value="">Todos los tipos</option>
+      <option value="ingreso_servicio">Ingreso (Repuestos / Servicio)</option>
+      <option value="egreso_gasto">Egreso / Gasto</option>
+      <option value="traslado_caja">Traslado entre sedes</option>
+      <option value="fondo_inicial">Fondo inicial</option>
+    </select>
+    <select id="caja-moneda" aria-label="Moneda">
+      <option value="">Todas las monedas</option>
+      <option value="USD">USD</option>
+      <option value="COP">COP</option>
+      <option value="VES">VES</option>
+      <option value="USDT">USDT</option>
+    </select>
+    <label class="toolbar-date">
+      <span>Desde</span>
+      <input type="date" id="caja-desde">
+    </label>
+    <label class="toolbar-date">
+      <span>Hasta</span>
+      <input type="date" id="caja-hasta">
+    </label>
+  </div>
+
+  <div class="table-wrap">
+    <table data-mobile-ready>
+      <thead>
+        <tr>
+          <th>N° / Fecha</th>
+          <th>Tipo</th>
+          <th>Sede / Ruta</th>
+          <th>Concepto / Responsable</th>
+          <th>Moneda / Método</th>
+          <th>Monto</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-caja">
+        <tr><td colspan="8" class="empty">Cargando movimientos…</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div id="caja-pag" hidden></div>
+</section>

@@ -1597,38 +1597,83 @@ dialog {
 /* Extensiones aditivas para ERP Moto Repuestos Osorio (matriz de permisos, chips, auditoría) */
 .perm-matrix {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
     gap: 12px;
     margin-top: 8px;
 }
+
 .perm-module {
-    border: 1px solid var(--line);
+    border: 1px solid #DBE1E8;
     border-radius: 10px;
     padding: 10px 12px;
-    background: #F8FAFC;
+    background: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
+
 .perm-module-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 8px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--line);
+    gap: 8px;
+    margin-bottom: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #EDF1F6;
+    font-size: 13px;
     font-weight: 650;
+    color: #131415;
     text-transform: capitalize;
 }
-.perm-check {
-    display: flex;
+
+.perm-module-head label {
+    display: inline-flex !important;
     align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    margin: 4px 0;
-    cursor: pointer;
-}
-.perm-check input[type="checkbox"] {
+    gap: 6px;
     width: auto;
     margin: 0;
-    accent-color: var(--green);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #4B5666;
+    cursor: pointer;
+    user-select: none;
+}
+
+.perm-check {
+    display: flex !important;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 8px;
+    margin: 1px 0;
+    border-radius: 7px;
+    font-size: 12.5px;
+    line-height: 1.3;
+    color: #374151;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s ease;
+}
+
+.perm-check:hover {
+    background: #F4F7FC;
+}
+
+.perm-check:has(input:checked) {
+    background: #EEF4FF;
+    color: #131415;
+    font-weight: 500;
+}
+
+.perm-matrix input[type="checkbox"] {
+    width: 16px !important;
+    height: 16px !important;
+    min-width: 16px !important;
+    min-height: 16px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    flex: none;
+    accent-color: #1153ED;
+    cursor: pointer;
 }
 .codigo {
     text-transform: uppercase;
@@ -1666,8 +1711,8 @@ dialog {
     font-weight: 600;
 }
 .badge-ok {
-    background: #DFE9FF;
-    color: #03369D;
+    background: #DCFCE7;
+    color: #166534;
     padding: 2px 8px;
     border-radius: 999px;
     font-size: 12px;
@@ -3829,5 +3874,352 @@ button.btn-whatsapp:hover:not(:disabled) {
         width: 100%;
         text-align: left;
         padding-left: 44px;
+    }
+}
+
+/* Módulo Caja y Tesorería */
+.caja-methods-list {
+    display: grid;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+}
+
+.caja-method-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.caja-method-row strong {
+    font-variant-numeric: tabular-nums;
+    color: #131415;
+}
+
+.caja-cupo-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #F8FAFC;
+    border: 1px solid #DBE1E8;
+}
+
+.caja-cupo-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #4B5666;
+}
+
+.caja-cupo-inline input {
+    width: 110px !important;
+    padding: 6px 8px !important;
+    font-size: 13px !important;
+}
+
+/* Botones de acción con ícono compacto y variante roja (anular) acorde a la paleta */
+.icon-action-btn.danger {
+    background: #FEF2F2;
+    color: #C53030;
+    border-color: #FBD5D5;
+}
+
+.icon-action-btn.danger:hover {
+    background: #C53030;
+    color: #FFFFFF;
+    border-color: #C53030;
+}
+
+.button.danger {
+    background: #C53030;
+    color: #FFFFFF;
+    border-color: #C53030;
+}
+
+.button.danger:hover {
+    background: #9B2C2C;
+    border-color: #9B2C2C;
+}
+
+/* Modal de confirmación con estilos del sistema */
+.erp-confirm-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.erp-confirm-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.erp-confirm-icon {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #FEF2F2;
+    color: #C53030;
+    border: 1px solid #FBD5D5;
+}
+
+.erp-confirm-icon.info {
+    background: #EEF4FF;
+    color: #1153ED;
+    border-color: #D5E3FF;
+}
+
+.erp-confirm-head h2 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    color: #131415;
+}
+
+.erp-confirm-head p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #4B5666;
+}
+
+/* Centro de ayuda / Manual de usuario (FAQ interactivo) */
+.faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.faq-item {
+    border: 1px solid #DBE1E8;
+    border-radius: 12px;
+    background: #FFFFFF;
+    overflow: hidden;
+    transition: border-color 0.15s ease;
+}
+
+.faq-item.open {
+    border-color: #B9CFFE;
+}
+
+.faq-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 16px;
+    background: transparent;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+    color: #131415;
+    font-family: inherit;
+}
+
+.faq-trigger:hover {
+    background: #F8FAFC;
+}
+
+.faq-trigger-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.faq-trigger-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #131415;
+    line-height: 1.35;
+}
+
+.faq-tag {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #EEF4FF;
+    color: #1153ED;
+}
+
+.faq-chevron {
+    flex: none;
+    color: #767A8C;
+    transition: transform 0.2s ease;
+    display: inline-flex;
+}
+
+.faq-item.open .faq-chevron {
+    transform: rotate(180deg);
+    color: #1153ED;
+}
+
+.faq-body {
+    padding: 0 16px 16px;
+    border-top: 1px solid #EDF1F6;
+    background: #FAFBFD;
+}
+
+.faq-summary {
+    margin: 12px 0 10px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #374151;
+}
+
+.faq-steps {
+    margin: 0 0 12px;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #1F2937;
+}
+
+.faq-note {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #EEF4FF;
+    border: 1px solid #D5E3FF;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #1E3A8A;
+    margin-bottom: 10px;
+}
+
+.faq-foot {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 4px;
+}
+
+.faq-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+}
+
+.faq-quick-card {
+    background: #F8FAFC;
+    border: 1px solid #DBE1E8;
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+
+.faq-quick-card strong {
+    display: block;
+    font-size: 13.5px;
+    color: #131415;
+    margin-bottom: 4px;
+}
+
+.faq-quick-card p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #4B5666;
+}
+
+.faq-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #EDF1F6;
+    font-size: 12px;
+    color: #4B5666;
+}
+
+.faq-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.faq-legend i {
+    font-style: normal;
+}
+
+.faq-support-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: #EEF4FF !important;
+    border-color: #C7DAFF !important;
+}
+
+.faq-support-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 620px;
+}
+
+.faq-support-info h2 {
+    margin: 0;
+    font-size: 17px;
+    color: #131415;
+}
+
+.faq-support-info p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #374151;
+}
+
+.faq-wa-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #15803D !important;
+    border-color: #15803D !important;
+    color: #FFFFFF !important;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.faq-wa-btn:hover {
+    background: #166534 !important;
+    border-color: #166534 !important;
+}
+
+@media print {
+    .sidebar,
+    header,
+    .faq-no-print {
+        display: none !important;
+    }
+
+    .shell-content,
+    main {
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+    }
+
+    .faq-body {
+        display: block !important;
     }
 }

@@ -1145,6 +1145,155 @@ globalThis.ErpComprobantes = (function () {
     });
   }
 
+  /* ===================== 4. COMPROBANTE DE CAJA Y TESORERÍA ===================== */
+  const CAJA_LABELS = {
+    ingreso_servicio: 'Ingreso por Repuestos / Servicio',
+    egreso_gasto: 'Egreso / Gasto de Caja',
+    traslado_caja: 'Retiro / Traslado de Efectivo',
+    fondo_inicial: 'Fondo Inicial de Caja'
+  };
+
+  function construirTextoCaja(m) {
+    const titulo = CAJA_LABELS[m.tipo] || 'Movimiento de Caja';
+    const ruta =
+      m.tipo === 'traslado_caja'
+        ? `Origen: ${m.origen_nombre || m.fk_ubicacion_origen}\nDestino: *${m.destino_nombre || m.fk_ubicacion_destino}*`
+        : m.tipo === 'egreso_gasto'
+          ? `Sucursal: ${m.origen_nombre || m.fk_ubicacion_origen} → Externo`
+          : `Sucursal: *${m.destino_nombre || m.fk_ubicacion_destino}*`;
+
+    return [
+      `*MOTO REPUESTOS OSORIO*`,
+      `*${titulo}* (${m.numero_movimiento})`,
+      `Fecha: ${date(m.fecha)}`,
+      ruta,
+      m.categoria_gasto ? `Categoría: ${m.categoria_gasto}` : null,
+      `Concepto: ${m.concepto}`,
+      m.responsable ? `Responsable: *${m.responsable}*` : null,
+      ``,
+      `*Monto: ${money(m.monto, m.moneda)}* (${m.metodo_pago})`,
+      m.moneda !== 'USD' ? `Equivalente USD: ${money(m.monto_base, 'USD')} (Tasa ${Number(m.tasa_cambio).toFixed(2)})` : null,
+      m.referencia ? `Referencia: ${m.referencia}` : null,
+      `Registrado por: ${m.usuario_nombre || m.usuario_login || '—'}`
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  function construirSheetCaja(m) {
+    const titulo = CAJA_LABELS[m.tipo] || 'Movimiento de Caja';
+    const qrSvg = generarQrSvg(
+      `MOTO REPUESTOS OSORIO\n${titulo}\nN°: ${m.numero_movimiento}\nFecha: ${date(m.fecha)}\nConcepto: ${m.concepto}\nMonto: ${money(m.monto, m.moneda)} (${m.metodo_pago})${m.responsable ? `\nResp: ${m.responsable}` : ''}`
+    );
+
+    const origenTxt = m.origen_nombre || m.fk_ubicacion_origen || 'Externo / Cliente';
+    const destinoTxt = m.destino_nombre || m.fk_ubicacion_destino || 'Externo / Gasto';
+
+    return `
+      <div class="inv-sheet">
+        <div class="inv-body">
+          <div class="inv-top">
+            <div class="inv-logo-flag">
+              <div class="inv-logo-icon">${KIRO_LOGO_SVG}</div>
+              <strong>Moto Repuestos Osorio</strong>
+              <small>Kiro - Inventario</small>
+            </div>
+            <div class="inv-doc-heading">
+              <h1 style="font-size:22px">${esc(titulo)}</h1>
+              <div class="inv-doc-sub">${esc(m.numero_movimiento)} · ${date(m.fecha)}</div>
+            </div>
+          </div>
+
+          <div class="inv-info-grid">
+            <div>
+              <div class="inv-kicker">Detalle del movimiento</div>
+              <div class="inv-client-name" style="font-size:16px">${esc(m.concepto)}</div>
+              <div class="inv-client-sub">${esc(m.categoria_gasto || 'Tesorería / Caja')}</div>
+              <div class="inv-kv">
+                <span>Origen:</span><strong>${esc(origenTxt)}</strong>
+                <span>Destino:</span><strong>${esc(destinoTxt)}</strong>
+                <span>Responsable:</span><strong>${esc(m.responsable || '—')}</strong>
+              </div>
+            </div>
+            <div class="inv-right-meta">
+              <div class="inv-kv">
+                <span>N° Mov.:</span><strong>${esc(m.numero_movimiento)}</strong>
+                <span>Moneda:</span><strong>${esc(m.moneda)} (${esc(m.metodo_pago)})</strong>
+                <span>Referencia:</span><strong>${esc(m.referencia || '—')}</strong>
+                <span>Registró:</span><strong>${esc(m.usuario_nombre || m.usuario_login || '—')}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="inv-summary-row" style="margin-top:24px">
+            <div class="inv-due-qr">
+              ${qrSvg ? `<div class="inv-qr-box">${qrSvg}<span>QR · ${esc(m.numero_movimiento)}</span></div>` : ''}
+              <div class="inv-due-box">
+                <div class="inv-due-label">Monto registrado</div>
+                <div class="inv-due-amount">${money(m.monto, m.moneda)}</div>
+                <div class="inv-due-note">${m.moneda !== 'USD' ? `Equivalente: ${money(m.monto_base, 'USD')} · Tasa ${Number(m.tasa_cambio).toFixed(2)}` : `Método: ${esc(m.metodo_pago)}`}</div>
+              </div>
+            </div>
+
+            <div class="inv-totals-box">
+              <div class="inv-totals-line"><span>Método</span><strong>${esc(m.metodo_pago)}</strong></div>
+              <div class="inv-totals-line"><span>Estado</span><strong>${m.estado === 'activo' ? 'Activo' : 'Anulado'}</strong></div>
+              <div class="inv-totals-bar"><span>TOTAL</span><span>${money(m.monto, m.moneda)}</span></div>
+            </div>
+          </div>
+
+          <div class="inv-bottom-notes" style="grid-template-columns:1fr 1fr;margin-top:42px">
+            <div class="inv-signature">
+              <div class="inv-signature-line">Entregado / Registrado por</div>
+              <small>${esc(m.usuario_nombre || m.usuario_login || 'Firma y sello')}</small>
+            </div>
+            <div class="inv-signature">
+              <div class="inv-signature-line">Recibido conforme</div>
+              <small>${esc(m.responsable || 'Nombre y firma')}</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="inv-footer-wrap">
+          <div class="inv-footer-contact">
+            <div><strong>Empresa:</strong> Moto Repuestos Osorio</div>
+            <div><strong>Sistema:</strong> Kiro - Inventario</div>
+            <div><strong>Emitido:</strong> ${date(m.fecha)}</div>
+          </div>
+          <div class="inv-footer-strip"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function imprimirMovimientoCaja(m) {
+    imprimirHtml(`Comprobante Caja ${m.numero_movimiento}`, construirSheetCaja(m));
+  }
+
+  function compartirPdfMovimientoCaja(m) {
+    const archivo = `${(m.numero_movimiento || 'caja').replace(/[^\w-]/g, '_')}.pdf`;
+    return generarYCompartirPdf({
+      nombreArchivo: archivo,
+      sheetHtml: construirSheetCaja(m),
+      titulo: `Comprobante Caja ${m.numero_movimiento}`,
+      textoResumen: construirTextoCaja(m)
+    });
+  }
+
+  function whatsappMovimientoCaja(m) {
+    const archivo = `${(m.numero_movimiento || 'caja').replace(/[^\w-]/g, '_')}.pdf`;
+    abrirModalWhatsApp({
+      titulo: `Compartir ${m.numero_movimiento} por WhatsApp`,
+      telefono: '',
+      texto: construirTextoCaja(m),
+      pdfConfig: {
+        nombreArchivo: archivo,
+        sheetHtml: construirSheetCaja(m),
+        titulo: `Comprobante Caja ${m.numero_movimiento}`
+      }
+    });
+  }
+
   return {
     detectarPaisYNumero,
     generarQrSvg,
@@ -1157,6 +1306,9 @@ globalThis.ErpComprobantes = (function () {
     whatsappEstadoCuenta,
     imprimirTraslado,
     compartirPdfTraslado,
-    whatsappTraslado
+    whatsappTraslado,
+    imprimirMovimientoCaja,
+    compartirPdfMovimientoCaja,
+    whatsappMovimientoCaja
   };
 })();

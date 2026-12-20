@@ -9,7 +9,12 @@ globalThis.VistaVentas = (function () {
     const puedeCrear = tienePermiso('ventas.crear');
     const puedeAnular = tienePermiso('ventas.anular');
 
+    const btnRapida = $('#btn-venta-rapida', main);
     const btnNueva = $('#btn-nueva-venta', main);
+    if (btnRapida && puedeCrear) {
+      btnRapida.innerHTML = `${ErpIcon('bolt', 16)}<span>Venta rápida (Repuestos)</span>`;
+      btnRapida.hidden = false;
+    }
     if (btnNueva && puedeCrear) btnNueva.hidden = false;
 
     const pagState = { page: 1, limit: 25 };
@@ -61,8 +66,10 @@ globalThis.VistaVentas = (function () {
             <td data-label="Saldo">${Number(v.saldo_base) > 0 ? `<span class="badge-warn">${money(v.saldo_base, v.moneda_base)}</span>` : money(v.saldo_base, v.moneda_base)}</td>
             <td data-label="Estado"><span class="${v.estado_venta === 'completada' ? 'badge-ok' : 'badge-err'}">${esc(v.estado_venta)}</span></td>
             <td data-label="Acciones" class="row-actions">
-              <button type="button" class="button secondary small" data-ver-venta="${v.id_venta}">Ver</button>
-              ${puedeAnular && v.estado_venta === 'completada' ? `<button type="button" class="button secondary small" data-anular-venta="${v.id_venta}" data-num="${esc(v.numero_venta)}">Anular</button>` : ''}
+              <div class="icon-action-group">
+                <button type="button" class="icon-action-btn" data-ver-venta="${v.id_venta}" title="Ver detalle" aria-label="Ver detalle">${ErpIcon('eye', 16)}</button>
+                ${puedeAnular && v.estado_venta === 'completada' ? `<button type="button" class="icon-action-btn danger" data-anular-venta="${v.id_venta}" data-num="${esc(v.numero_venta)}" title="Anular venta" aria-label="Anular venta">${ErpIcon('ban', 16)}</button>` : ''}
+              </div>
             </td>
           </tr>`
           )
@@ -73,9 +80,13 @@ globalThis.VistaVentas = (function () {
       });
       tb.querySelectorAll('[data-anular-venta]').forEach((b) => {
         b.onclick = async () => {
-          const okConf = confirm(
-            `¿Deseas anular comercialmente la venta ${b.dataset.num}?\n\nIMPORTANTE: La anulación no repone inventario; gestione la reposición mediante compra o ajuste operativo.`
-          );
+          const okConf = await ErpAlert.confirmar({
+            titulo: `¿Anular venta ${b.dataset.num}?`,
+            mensaje: 'Esta acción marcará la venta y su factura como anuladas.',
+            detalle: 'La anulación comercial no repone inventario físico (kardex inmutable).',
+            textoConfirmar: 'Sí, anular venta',
+            peligro: true
+          });
           if (!okConf) return;
           try {
             await ErpApi.post(`/ventas/${b.dataset.anularVenta}/anular`, {});
@@ -148,9 +159,179 @@ globalThis.VistaVentas = (function () {
       );
     };
 
+    if (btnRapida && puedeCrear) {
+      btnRapida.onclick = () => abrirModalVentaRapida(ubicaciones);
+    }
     if (btnNueva && puedeCrear) {
       btnNueva.onclick = () => abrirModalNuevaVenta(ubicaciones);
     }
+  }
+
+  async function abrirModalVentaRapida(ubicacionesParam = null) {
+    const [ubicRes, tasasRes] = await Promise.all([
+      ubicacionesParam ? Promise.resolve({ data: ubicacionesParam }) : ErpApi.get('/ubicaciones'),
+      ErpApi.get('/cxc/ultima-tasa', { silent403: true }).catch(() => ({ data: {} }))
+    ]);
+
+    const ubicaciones = ubicRes.data || [];
+    const ultimasTasas = tasasRes.data || {};
+    const ubicFija = S?.user?.fk_ubicacion || null;
+    const ubicInicial = ubicFija || ubicaciones[0]?.id_ubicacion || '';
+
+    openModal(
+      `
+      <h2>Venta rápida (Repuestos / Servicio)</h2>
+      <p>Registra el cobro en 1 paso sin tocar inventario. El monto suma al instante en Caja y Reportes.</p>
+
+      <form id="form-venta-rapida" class="modal-form">
+        <label>Sucursal
+          <select id="vr-ubicacion" ${ubicFija ? 'disabled' : 'required'}>
+            ${ubicaciones
+              .map(
+                (u) =>
+                  `<option value="${esc(u.id_ubicacion)}" ${u.id_ubicacion === ubicInicial ? 'selected' : ''}>${esc(u.nombre)}</option>`
+              )
+              .join('')}
+          </select>
+        </label>
+
+        <div class="form-grid" style="gap:10px">
+          <label>Moneda de cobro
+            <select id="vr-moneda">
+              ${ErpMoneda.opcionesMonedaHtml('USD')}
+            </select>
+          </label>
+          <label id="vr-tasa-wrap" hidden>Unidades por 1 USD
+            <input type="number" step="0.01" min="0.01" id="vr-tasa" value="1.00" inputmode="decimal">
+          </label>
+        </div>
+
+        <div class="form-grid" style="gap:10px">
+          <label>Método de pago
+            <select id="vr-metodo">
+              ${ErpMoneda.opcionesMetodoHtml('efectivo')}
+            </select>
+          </label>
+          <label><span id="vr-monto-lbl">Monto cobrado (USD)</span>
+            <input type="number" step="0.01" min="0.01" id="vr-monto" required inputmode="decimal">
+          </label>
+        </div>
+
+        <div class="conversion-box" id="vr-equiv-box" hidden></div>
+        <div id="vr-tasa-alert" hidden></div>
+
+        <label id="vr-ref-wrap" hidden>Referencia bancaria (obligatoria en electrónicos)
+          <input type="text" id="vr-ref" maxlength="80">
+        </label>
+
+        <label>Detalle / Nota (opcional)
+          <input type="text" id="vr-concepto" maxlength="200">
+        </label>
+
+        <div class="error" id="vr-err" role="alert"></div>
+
+        <div class="form-footer">
+          <button type="button" class="button secondary" onclick="closeModal()">Cancelar</button>
+          <button type="submit" class="button" id="btn-save-vr">Registrar cobro</button>
+        </div>
+      </form>
+    `,
+      { maxWidth: '480px' }
+    );
+
+    const selUbi = $('#vr-ubicacion');
+    const selMon = $('#vr-moneda');
+    const tasaWrap = $('#vr-tasa-wrap');
+    const inpTasa = $('#vr-tasa');
+    const selMet = $('#vr-metodo');
+    const lblMonto = $('#vr-monto-lbl');
+    const inpMonto = $('#vr-monto');
+    const equivBox = $('#vr-equiv-box');
+    const refWrap = $('#vr-ref-wrap');
+    const inpRef = $('#vr-ref');
+    const inpConcepto = $('#vr-concepto');
+    const errBox = $('#vr-err');
+
+    const refrescar = () => {
+      const m = selMon.value;
+      const esUsd = m === 'USD';
+      tasaWrap.hidden = esUsd;
+      lblMonto.textContent = `Monto cobrado (${m})`;
+
+      const metodo = selMet.value;
+      const esElectronico = metodo !== 'efectivo' && metodo !== 'otro';
+      refWrap.hidden = !esElectronico;
+      inpRef.required = esElectronico;
+
+      const tasa = esUsd ? 1 : Number(inpTasa.value || 0);
+      const monto = Number(inpMonto.value || 0);
+      ErpAlert.mostrarAlertaTasa($('#vr-tasa-alert'), m, tasa, ErpMoneda.tasaSugerida(m, ultimasTasas));
+
+      if (!esUsd && monto > 0 && tasa > 0) {
+        const usd = ErpMoneda.aBase(monto, m, tasa);
+        equivBox.innerHTML = `<span>Equivalente registrado en USD</span><strong>${money(usd, 'USD')}</strong>`;
+        equivBox.hidden = false;
+      } else {
+        equivBox.hidden = true;
+      }
+    };
+
+    selMon.onchange = () => {
+      const m = selMon.value;
+      if (m === 'USD') {
+        inpTasa.value = '1.00';
+      } else {
+        const sug = ErpMoneda.tasaSugerida(m, ultimasTasas);
+        inpTasa.value = sug ? Number(sug).toFixed(2) : '';
+      }
+      refrescar();
+    };
+    selMet.onchange = refrescar;
+    inpTasa.oninput = refrescar;
+    inpMonto.oninput = refrescar;
+    refrescar();
+    setTimeout(() => inpMonto.focus(), 60);
+
+    $('#form-venta-rapida').onsubmit = async (e) => {
+      e.preventDefault();
+      errBox.style.display = 'none';
+      const m = selMon.value;
+      const tasa = m === 'USD' ? 1 : Number(inpTasa.value || 0);
+      const monto = Number(inpMonto.value || 0);
+
+      if (!Number.isFinite(monto) || monto <= 0) {
+        errBox.textContent = 'Ingresa un monto válido mayor a 0.';
+        errBox.style.display = 'block';
+        return;
+      }
+      if (m !== 'USD' && (!Number.isFinite(tasa) || tasa <= 0)) {
+        errBox.textContent = `Ingresa la tasa de cambio (${m} por 1 USD).`;
+        errBox.style.display = 'block';
+        return;
+      }
+
+      const btn = $('#btn-save-vr');
+      btn.disabled = true;
+      try {
+        const res = await ErpApi.post('/ventas/rapida', {
+          fk_ubicacion_origen: ubicFija || selUbi.value,
+          moneda: m,
+          metodo_pago: selMet.value,
+          monto_recibido: monto,
+          tasa_cambio: tasa,
+          referencia: inpRef.value.trim() || null,
+          concepto: inpConcepto.value.trim() || null
+        });
+        closeModal();
+        toast(`Venta ${res.data?.numero_venta || ''} registrada en Caja.`);
+        await renderCurrentPage();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+      }
+    };
   }
 
   async function abrirDetalleVenta(idVenta) {
@@ -826,6 +1007,7 @@ globalThis.VistaVentas = (function () {
                   <div class="pos-item-meta">
                     <span class="codigo">${esc(item.codigo)}</span>
                     ${item.serial ? `<span class="badge-ok codigo">Serial: ${esc(item.serial)}</span>` : ''}
+                    ${item.es_servicio ? `<span class="badge-ok">Sin inventario</span>` : ''}
                   </div>
                 </div>
                 <button type="button" class="pos-item-rm" data-rm="${idx}" aria-label="Quitar producto">×</button>
@@ -1110,14 +1292,15 @@ globalThis.VistaVentas = (function () {
 
       if (!v.requiere_serial) {
         cerrarSerialPanel();
-        const stockDisp = Number(v.stock_por_ubicacion?.[origen] || 0);
-        if (stockDisp <= 0) {
+        const esServicio = Boolean(v.es_servicio);
+        const stockDisp = esServicio ? 999999 : Number(v.stock_por_ubicacion?.[origen] || 0);
+        if (!esServicio && stockDisp <= 0) {
           toast(`Sin stock disponible de "${etiqueta}" en esta ubicación.`, true);
           return;
         }
         const existente = items.find((i) => !i.requiere_serial && i.fk_variante === v.id_variante);
         if (existente) {
-          if (existente.cantidad >= stockDisp) {
+          if (!esServicio && existente.cantidad >= stockDisp) {
             toast(`Ya agregaste todo el stock disponible (${stockDisp}) de "${etiqueta}".`, true);
             return;
           }
@@ -1134,6 +1317,7 @@ globalThis.VistaVentas = (function () {
             etiqueta,
             codigo: v.fk_producto,
             requiere_serial: false,
+            es_servicio: esServicio,
             stock_max: stockDisp
           });
         }
@@ -1163,17 +1347,17 @@ globalThis.VistaVentas = (function () {
       const disponiblesEnSede = variantes
         .map((v) => ({
           ...v,
-          stock_total: Number(v.stock_por_ubicacion?.[origenActual] || 0)
+          stock_total: v.es_servicio ? 999999 : Number(v.stock_por_ubicacion?.[origenActual] || 0)
         }))
-        .filter((v) => v.stock_total > 0);
+        .filter((v) => v.es_servicio || v.stock_total > 0);
 
       liveSearch = LiveProductSearch.mount($('#v-live-search'), {
         items: disponiblesEnSede,
-        label: 'Buscar moto o accesorio disponible en esta sede',
+        label: 'Buscar moto, accesorio o servicio disponible',
         placeholder: 'Escribe nombre, modelo, color o código…',
         emptyHint: disponiblesEnSede.length
-          ? 'Selecciona un producto de la lista para agregarlo.'
-          : 'No hay productos con stock disponible en esta sede.',
+          ? 'Selecciona un producto o servicio de la lista para agregarlo.'
+          : 'No hay productos con stock ni servicios activos en esta sede.',
         onSelect: agregarVarianteSeleccionada
       });
     };

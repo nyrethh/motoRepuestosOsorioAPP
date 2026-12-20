@@ -8,7 +8,8 @@ async function listar(req, res, next) {
       estado: req.query.estado || null,
       busqueda: req.query.busqueda || null,
       fk_categoria: req.query.fk_categoria || null,
-      requiere_serial: req.query.requiere_serial
+      requiere_serial: req.query.requiere_serial,
+      es_servicio: req.query.es_servicio
     });
     return ok(res, data, 'Productos listados correctamente');
   } catch (err) {

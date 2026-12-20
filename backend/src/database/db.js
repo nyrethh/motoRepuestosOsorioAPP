@@ -7,7 +7,7 @@ const pool = config.db.connectionString
       ssl: config.db.ssl ? { rejectUnauthorized: false } : false,
       max: Number(process.env.DB_POOL_MAX || (config.isVercel ? 5 : 20)),
       idleTimeoutMillis: config.isVercel ? 10000 : 30000,
-      connectionTimeoutMillis: 8000
+      connectionTimeoutMillis: 25000
     })
   : new Pool({
       host: config.db.host,
@@ -18,7 +18,7 @@ const pool = config.db.connectionString
       ssl: config.db.ssl ? { rejectUnauthorized: false } : false,
       max: Number(process.env.DB_POOL_MAX || 20),
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 8000
+      connectionTimeoutMillis: 25000
     });
 
 pool.on('error', (err) => {

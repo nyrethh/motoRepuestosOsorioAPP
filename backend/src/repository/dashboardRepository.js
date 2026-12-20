@@ -105,7 +105,7 @@ async function obtenerVariantesStockBajo(ubicacion = null) {
      FROM producto_variantes v
      JOIN productos p ON p.codigo = v.fk_producto
      LEFT JOIN stock s ON s.fk_variante = v.id_variante ${joinUbic}
-     WHERE v.estado_variante = 'A' AND p.estado_prod = 'A'
+     WHERE v.estado_variante = 'A' AND p.estado_prod = 'A' AND COALESCE(p.es_servicio, FALSE) = FALSE
      GROUP BY v.id_variante, v.fk_producto, p.nombre, v.cilindrada, v.color, v.anio_modelo, v.stock_minimo
      HAVING COALESCE(SUM(s.cantidad), 0) <= v.stock_minimo
      ORDER BY stock_total ASC, p.nombre ASC`,

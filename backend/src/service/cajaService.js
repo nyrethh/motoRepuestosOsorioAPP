@@ -1,0 +1,249 @@
+const db = require('../database/db');
+const cajaRepository = require('../repository/cajaRepository');
+const ubicacionRepository = require('../repository/ubicacionRepository');
+const auditoriaHelper = require('../utils/auditoriaHelper');
+const { validarYCalcularPago } = require('../utils/moneda');
+const { siguienteNumero } = require('../utils/numeracion');
+const { parsearPaginacion } = require('../utils/paginacion');
+const { AppError } = require('../middleware/errores');
+
+const TIPOS_VALIDOS = ['ingreso_servicio', 'egreso_gasto', 'traslado_caja', 'fondo_inicial'];
+const CATEGORIAS_GASTO = [
+  'Pago a proveedor',
+  'Gasto operativo',
+  'Flete / transporte',
+  'Personal / comisiones',
+  'Retiro propietario',
+  'Otro'
+];
+
+function puedeVerTodasSucursales(actor) {
+  if (!actor) return false;
+  const permisos = actor.permisos || [];
+  return !actor.fk_ubicacion || permisos.includes('reportes.sucursales');
+}
+
+function resolverUbicacionConsulta(ubicacionSolicitada, actor) {
+  if (puedeVerTodasSucursales(actor)) {
+    const solic = String(ubicacionSolicitada || '').trim();
+    return solic && solic !== 'todas' ? solic : null;
+  }
+  return actor?.fk_ubicacion || null;
+}
+
+async function obtenerSaldos(query = {}, actor = null) {
+  const ubicacion = resolverUbicacionConsulta(query.ubicacion, actor);
+  const data = await cajaRepository.obtenerSaldos({ ubicacion });
+  return {
+    puede_ver_todas: puedeVerTodasSucursales(actor),
+    ubicacion_filtrada: ubicacion,
+    categorias_gasto: CATEGORIAS_GASTO,
+    ...data
+  };
+}
+
+async function listarMovimientos(query = {}, actor = null) {
+  const ubicacion = resolverUbicacionConsulta(query.ubicacion, actor);
+  const { page, limit, offset } = parsearPaginacion(query, { page: 1, limit: 25, maxLimit: 200 });
+  return cajaRepository.listarMovimientos({
+    ubicacion,
+    tipo: query.tipo || null,
+    moneda: query.moneda || null,
+    estado: query.estado || null,
+    desde: query.desde || null,
+    hasta: query.hasta || null,
+    busqueda: query.busqueda || null,
+    page,
+    limit,
+    offset
+  });
+}
+
+async function obtenerUltimasTasas() {
+  return cajaRepository.obtenerUltimasTasas();
+}
+
+async function obtenerOrigenSaldo(ubicacionSolicitada, actor = null) {
+  const ubicacion = resolverUbicacionConsulta(ubicacionSolicitada, actor);
+  if (!ubicacion) {
+    throw new AppError('Debes indicar una sucursal para consultar el origen del saldo.', 400);
+  }
+  return cajaRepository.obtenerOrigenSaldo(ubicacion);
+}
+
+async function registrarMovimiento(datos = {}, actor, ip) {
+  const tipo = String(datos.tipo || '').trim();
+  if (!TIPOS_VALIDOS.includes(tipo)) {
+    throw new AppError('Tipo de movimiento de caja inválido.', 400);
+  }
+
+  const concepto = String(datos.concepto || '').trim();
+  if (!concepto || concepto.length < 3) {
+    throw new AppError('Describe el concepto del movimiento (mínimo 3 caracteres).', 400);
+  }
+
+  const responsable = datos.responsable ? String(datos.responsable).trim().slice(0, 120) : null;
+  const categoriaGasto =
+    tipo === 'egreso_gasto' ? String(datos.categoria_gasto || 'Gasto operativo').trim().slice(0, 50) : null;
+
+  // Validar moneda, método, monto y conversión a USD
+  const pago = validarYCalcularPago(
+    {
+      moneda: datos.moneda || 'USD',
+      metodo_pago: datos.metodo_pago || 'efectivo',
+      monto_recibido: datos.monto,
+      tasa_cambio: datos.tasa_cambio,
+      referencia: datos.referencia || null
+    },
+    'USD'
+  );
+
+  // Resolver origen / destino según tipo y sucursal asignada al usuario
+  let fk_ubicacion_origen = null;
+  let fk_ubicacion_destino = null;
+
+  if (tipo === 'ingreso_servicio' || tipo === 'fondo_inicial') {
+    fk_ubicacion_destino = String(datos.fk_ubicacion_destino || actor?.fk_ubicacion || '').trim();
+    if (!fk_ubicacion_destino) {
+      throw new AppError('Debes seleccionar la sucursal donde ingresa el dinero.', 400);
+    }
+    if (actor?.fk_ubicacion && fk_ubicacion_destino !== actor.fk_ubicacion) {
+      throw new AppError(`Solo puedes registrar ingresos en tu sucursal asignada (${actor.fk_ubicacion}).`, 403);
+    }
+  } else if (tipo === 'egreso_gasto') {
+    fk_ubicacion_origen = String(datos.fk_ubicacion_origen || actor?.fk_ubicacion || '').trim();
+    if (!fk_ubicacion_origen) {
+      throw new AppError('Debes seleccionar la sucursal de donde sale el gasto.', 400);
+    }
+    if (actor?.fk_ubicacion && fk_ubicacion_origen !== actor.fk_ubicacion) {
+      throw new AppError(`Solo puedes registrar egresos desde tu sucursal asignada (${actor.fk_ubicacion}).`, 403);
+    }
+  } else if (tipo === 'traslado_caja') {
+    fk_ubicacion_origen = String(datos.fk_ubicacion_origen || actor?.fk_ubicacion || '').trim();
+    fk_ubicacion_destino = String(datos.fk_ubicacion_destino || '').trim();
+    if (!fk_ubicacion_origen || !fk_ubicacion_destino) {
+      throw new AppError('Debes seleccionar la sucursal de origen y la sucursal de destino.', 400);
+    }
+    if (fk_ubicacion_origen === fk_ubicacion_destino) {
+      throw new AppError('La sucursal de origen y destino deben ser distintas.', 400);
+    }
+    if (actor?.fk_ubicacion && fk_ubicacion_origen !== actor.fk_ubicacion && !puedeVerTodasSucursales(actor)) {
+      throw new AppError(`Solo puedes retirar dinero de tu sucursal asignada (${actor.fk_ubicacion}).`, 403);
+    }
+    if (!responsable) {
+      throw new AppError('Indica quién retira o recibe el dinero (Responsable).', 400);
+    }
+  }
+
+  // Validar existencia de ubicaciones
+  if (fk_ubicacion_origen) {
+    const uOri = await ubicacionRepository.obtenerPorId(fk_ubicacion_origen);
+    if (!uOri) throw new AppError('La ubicación de origen no existe.', 400);
+  }
+  if (fk_ubicacion_destino) {
+    const uDes = await ubicacionRepository.obtenerPorId(fk_ubicacion_destino);
+    if (!uDes) throw new AppError('La ubicación de destino no existe.', 400);
+  }
+
+  return db.withTransaction(async (client) => {
+    // Validar saldo disponible en origen antes de egresar o trasladar
+    if (fk_ubicacion_origen && !datos.permitir_negativo) {
+      const disp = await cajaRepository.obtenerSaldoExacto(
+        {
+          ubicacion: fk_ubicacion_origen,
+          moneda: pago.moneda,
+          metodo_pago: pago.metodo_pago
+        },
+        client
+      );
+      if (pago.monto_recibido > disp.saldo_original + 0.009) {
+        throw new AppError(
+          `Saldo insuficiente en ${fk_ubicacion_origen} para ${pago.moneda} (${pago.metodo_pago}). Disponible: ${pago.moneda} ${disp.saldo_original.toFixed(2)}.`,
+          400
+        );
+      }
+    }
+
+    const numero_movimiento = await siguienteNumero(client, {
+      tabla: 'movimientos_caja',
+      columna: 'numero_movimiento',
+      prefijo: 'CAJ'
+    });
+
+    const idMov = await cajaRepository.insertar(
+      {
+        numero_movimiento,
+        tipo,
+        categoria_gasto: categoriaGasto,
+        fk_ubicacion_origen,
+        fk_ubicacion_destino,
+        moneda: pago.moneda,
+        metodo_pago: pago.metodo_pago,
+        monto: pago.monto_recibido,
+        tasa_cambio: pago.tasa_cambio,
+        monto_base: pago.monto_base,
+        concepto,
+        responsable,
+        referencia: pago.referencia,
+        fk_usuario: actor.id_usuario
+      },
+      client
+    );
+
+    const creado = await cajaRepository.obtenerPorId(idMov, client);
+
+    await auditoriaHelper.registrar({
+      tabla: 'movimientos_caja',
+      operacion: 'INSERT',
+      idRegistro: idMov,
+      datosAnteriores: null,
+      datosNuevos: creado,
+      idUsuario: actor.id_usuario,
+      ip,
+      client
+    });
+
+    return creado;
+  });
+}
+
+async function anularMovimiento(idMovCaja, actor, ip) {
+  const id = parseInt(idMovCaja, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new AppError('ID de movimiento de caja inválido.', 400);
+  }
+
+  const anterior = await cajaRepository.obtenerPorId(id);
+  if (!anterior) throw new AppError('Movimiento de caja no encontrado.', 404);
+  if (anterior.estado === 'anulado') {
+    throw new AppError('Este movimiento ya fue anulado.', 400);
+  }
+
+  return db.withTransaction(async (client) => {
+    await cajaRepository.marcarAnulado(id, client);
+    const actualizado = await cajaRepository.obtenerPorId(id, client);
+
+    await auditoriaHelper.registrar({
+      tabla: 'movimientos_caja',
+      operacion: 'UPDATE',
+      idRegistro: id,
+      datosAnteriores: anterior,
+      datosNuevos: actualizado,
+      idUsuario: actor.id_usuario,
+      ip,
+      client
+    });
+
+    return actualizado;
+  });
+}
+
+module.exports = {
+  CATEGORIAS_GASTO,
+  obtenerSaldos,
+  obtenerOrigenSaldo,
+  listarMovimientos,
+  obtenerUltimasTasas,
+  registrarMovimiento,
+  anularMovimiento
+};
