@@ -4205,6 +4205,84 @@ button.btn-whatsapp:hover:not(:disabled) {
     border-color: #166534 !important;
 }
 
+/* Skeleton loaders con efecto shimmer suave */
+@keyframes erpShimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.skel {
+    display: inline-block;
+    border-radius: 7px;
+    background: linear-gradient(90deg, #E8EEF5 25%, #F4F7FB 50%, #E8EEF5 75%);
+    background-size: 200% 100%;
+    animation: erpShimmer 1.35s ease-in-out infinite;
+    vertical-align: middle;
+}
+
+.stat.featured .skel {
+    background: linear-gradient(90deg, #D9E5FC 25%, #ECF3FF 50%, #D9E5FC 75%);
+    background-size: 200% 100%;
+}
+
+.skel-kpi {
+    width: 132px;
+    height: 28px;
+    border-radius: 8px;
+}
+
+.skel-kpi-sm {
+    width: 72px;
+    height: 28px;
+    border-radius: 8px;
+}
+
+.skel-sub {
+    width: 150px;
+    height: 12px;
+    border-radius: 6px;
+}
+
+.skel-title {
+    width: 220px;
+    height: 26px;
+    border-radius: 8px;
+}
+
+.skel-line {
+    display: block;
+    width: 100%;
+    height: 14px;
+    border-radius: 6px;
+}
+
+.skel-table-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 8px 0;
+}
+
+.skel-table-row {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr 0.8fr;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #EDF1F6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skel {
+        animation: none;
+        background: #E8EEF5;
+    }
+}
+
 @media print {
     .sidebar,
     header,

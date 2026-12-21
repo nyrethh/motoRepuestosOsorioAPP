@@ -268,7 +268,41 @@ async function renderCurrentPage() {
 
   const refreshBtn = $('#btn-refresh');
   refreshBtn?.classList.add('refreshing');
-  main.innerHTML = '<section class="panel"><p class="caption">Cargando información…</p></section>';
+  main.innerHTML = `
+    <div class="heading" aria-busy="true">
+      <div style="display:grid;gap:8px">
+        <span class="skel skel-title"></span>
+        <span class="skel skel-sub" style="width:300px;max-width:75vw"></span>
+      </div>
+    </div>
+    <div class="stats" style="margin-bottom:20px" aria-hidden="true">
+      <div class="stat featured">
+        <div class="stat-top"><span class="skel skel-sub" style="width:110px"></span></div>
+        <div class="stat-number"><span class="skel skel-kpi"></span></div>
+        <div class="stat-note"><span class="skel skel-sub" style="width:130px"></span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="skel skel-sub" style="width:110px"></span></div>
+        <div class="stat-number"><span class="skel skel-kpi"></span></div>
+        <div class="stat-note"><span class="skel skel-sub" style="width:120px"></span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="skel skel-sub" style="width:110px"></span></div>
+        <div class="stat-number"><span class="skel skel-kpi"></span></div>
+        <div class="stat-note"><span class="skel skel-sub" style="width:120px"></span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-top"><span class="skel skel-sub" style="width:110px"></span></div>
+        <div class="stat-number"><span class="skel skel-kpi"></span></div>
+        <div class="stat-note"><span class="skel skel-sub" style="width:120px"></span></div>
+      </div>
+    </div>
+    <section class="panel" aria-hidden="true">
+      <div class="skel-table-stack">
+        ${Array.from({ length: 5 }, () => '<div class="skel-table-row"><span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span></div>').join('')}
+      </div>
+    </section>
+  `;
 
   try {
     const rutas = {

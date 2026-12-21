@@ -841,6 +841,15 @@ globalThis.VistaCaja = (function () {
     }
 
     async function cargarCierreDia() {
+      $('#cierre-kpi-facturas', main).innerHTML = '<span class="skel skel-kpi-sm"></span>';
+      $('#cierre-kpi-facturas-sub', main).innerHTML = '<span class="skel skel-sub"></span>';
+      $('#cierre-kpi-usd', main).innerHTML = '<span class="skel skel-kpi"></span>';
+      $('#cierre-kpi-usd-sub', main).innerHTML = '<span class="skel skel-sub"></span>';
+      $('#cierre-kpi-cop', main).innerHTML = '<span class="skel skel-kpi"></span>';
+      $('#cierre-kpi-cop-sub', main).innerHTML = '<span class="skel skel-sub"></span>';
+      $('#cierre-kpi-ves', main).innerHTML = '<span class="skel skel-kpi"></span>';
+      $('#cierre-kpi-ves-sub', main).innerHTML = '<span class="skel skel-sub"></span>';
+
       const qs = new URLSearchParams({ fecha: state.cierreFecha });
       if (state.ubicacion) qs.set('ubicacion', state.ubicacion);
       try {
