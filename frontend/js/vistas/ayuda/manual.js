@@ -149,6 +149,38 @@ globalThis.VistaAyuda = (function () {
       rutaLabel: 'Ir a Caja y tesorería'
     },
     {
+      cat: 'caja',
+      catLabel: 'Caja y tesorería',
+      titulo: '¿Cómo hago el Cierre del día (facturas, ingresos en USD/COP/VES, créditos y arqueo)?',
+      resumen:
+        'Al terminar la jornada, el Cierre del día resume cuántas facturas se emitieron, cuánto ingresó en cada moneda, qué facturas fueron a crédito y permite registrar el conteo físico.',
+      pasos: [
+        'Entra a Caja y tesorería y selecciona la pestaña Cierre del día.',
+        'Verifica la fecha (por defecto aparece el día de hoy en hora de Venezuela) y la sucursal.',
+        'Revisa las tarjetas superiores: cantidad de facturas emitidas (contado, crédito y anuladas) e ingresos cobrados en USD, COP y VES.',
+        'Más abajo verás el desglose por método de pago, los gastos del día y la tabla con todas las facturas hechas a crédito en esa fecha.',
+        'En el bloque Arqueo físico, escribe cuánto dinero contaste en cada moneda (el sistema calcula automáticamente si quedó Cuadrada, Faltante o Sobrante) y pulsa Guardar cierre del día.',
+        'Usa los botones de Imprimir, PDF o WhatsApp para enviar el resumen del cierre a la dueña.'
+      ],
+      nota: 'Guardar el cierre del día NO borra el saldo acumulado de la caja; deja un acta auditada (CC-000001) en el historial.',
+      ruta: 'caja',
+      rutaLabel: 'Ir a Caja y tesorería'
+    },
+    {
+      cat: 'caja',
+      catLabel: 'Caja y tesorería',
+      titulo: '¿Dónde puedo ver el historial de cierres diarios anteriores?',
+      resumen:
+        'Todos los cierres guardados quedan almacenados de forma permanente para auditoría y reimpresión.',
+      pasos: [
+        'Entra a Caja y tesorería y abre la pestaña Historial de cierres.',
+        'Ubica el cierre por número (CC-000001), fecha o sucursal.',
+        'Usa los íconos de acción para ver el detalle completo, imprimir, descargar el PDF con QR o reenviar el resumen por WhatsApp.'
+      ],
+      ruta: 'caja',
+      rutaLabel: 'Ir a Caja y tesorería'
+    },
+    {
       cat: 'inventario',
       catLabel: 'Inventario y Motos',
       titulo: '¿Qué diferencia hay entre Moto (serial), Accesorio (stock) y Servicio (sin inventario)?',
@@ -274,6 +306,21 @@ globalThis.VistaAyuda = (function () {
       ],
       ruta: 'roles',
       rutaLabel: 'Ir a Roles y permisos'
+    },
+    {
+      cat: 'admin',
+      catLabel: 'Administración',
+      titulo: '¿Cómo creo un nuevo usuario para un vendedor o encargado?',
+      resumen:
+        'El formulario de creación de usuarios solo pide los datos esenciales de acceso, sin campos innecesarios.',
+      pasos: [
+        'Ingresa a Usuarios y pulsa + Nuevo usuario.',
+        'Escribe el Usuario (login) y una Contraseña (mínimo 6 caracteres). No necesitas ingresar nombre, apellido ni correo.',
+        'Elige el Rol base y la Ubicación / Sucursal asignada (déjala en "Todas" solo para administradores).',
+        'Si deseas ajustar permisos específicos para esa cuenta, pulsa Editar permisos y marca los checks por módulo antes de guardar.'
+      ],
+      ruta: 'usuarios',
+      rutaLabel: 'Ir a Usuarios'
     },
     {
       cat: 'admin',
