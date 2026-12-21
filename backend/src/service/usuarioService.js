@@ -8,6 +8,15 @@ const { AppError } = require('../middleware/errores');
 
 const BCRYPT_ROUNDS = 10;
 
+function generarCorreoInterno(usuario) {
+  const slug = String(usuario || 'user')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9._-]/g, '') || 'user';
+  return `${slug}@local.kiro`;
+}
+
 function sanitizarParaAuditoria(u) {
   if (!u) return null;
   const copia = { ...u };
@@ -28,17 +37,17 @@ async function obtenerPorId(idUsuario) {
 }
 
 async function crear(datos, actor, ip) {
-  const nombre = String(datos.nombre || '').trim();
-  const apellidos = String(datos.apellidos || '').trim();
   const usuario = String(datos.usuario || '').trim();
-  const correo = String(datos.correo || '').trim().toLowerCase();
+  const nombre = String(datos.nombre || '').trim() || usuario;
+  const apellidos = datos.apellidos !== undefined ? String(datos.apellidos || '').trim() : '';
+  const correo = String(datos.correo || '').trim().toLowerCase() || generarCorreoInterno(usuario);
   const contrasena = String(datos.contrasena || '');
   const fk_rol = parseInt(datos.fk_rol, 10);
   const fk_ubicacion = datos.fk_ubicacion ? String(datos.fk_ubicacion).trim() : null;
   const estado_usu = (datos.estado_usu || 'A').toUpperCase();
 
-  if (!nombre || !apellidos || !usuario || !correo) {
-    throw new AppError('Nombre, apellidos, usuario y correo son obligatorios.', 400);
+  if (!usuario) {
+    throw new AppError('El nombre de usuario es obligatorio.', 400);
   }
   if (!contrasena || contrasena.length < 6) {
     throw new AppError('La contraseña es obligatoria y debe tener al menos 6 caracteres.', 400);
@@ -102,15 +111,22 @@ async function actualizar(idUsuario, datos, actor, ip) {
     throw new AppError('Usuario no encontrado.', 404);
   }
 
-  const nombre = datos.nombre !== undefined ? String(datos.nombre).trim() : anteriorConClave.nombre;
-  const apellidos =
-    datos.apellidos !== undefined ? String(datos.apellidos).trim() : anteriorConClave.apellidos;
   const usuario =
     datos.usuario !== undefined ? String(datos.usuario).trim() : anteriorConClave.usuario;
+  const nombre =
+    datos.nombre !== undefined
+      ? String(datos.nombre).trim() || usuario
+      : anteriorConClave.nombre === anteriorConClave.usuario
+        ? usuario
+        : anteriorConClave.nombre;
+  const apellidos =
+    datos.apellidos !== undefined ? String(datos.apellidos || '').trim() : anteriorConClave.apellidos;
   const correo =
     datos.correo !== undefined
-      ? String(datos.correo).trim().toLowerCase()
-      : anteriorConClave.correo;
+      ? String(datos.correo).trim().toLowerCase() || generarCorreoInterno(usuario)
+      : anteriorConClave.correo && anteriorConClave.correo.endsWith('@local.kiro') && usuario !== anteriorConClave.usuario
+        ? generarCorreoInterno(usuario)
+        : anteriorConClave.correo;
   const fk_rol =
     datos.fk_rol !== undefined ? parseInt(datos.fk_rol, 10) : anteriorConClave.fk_rol;
   const fk_ubicacion =
@@ -124,8 +140,8 @@ async function actualizar(idUsuario, datos, actor, ip) {
       ? String(datos.estado_usu).toUpperCase()
       : anteriorConClave.estado_usu;
 
-  if (!nombre || !apellidos || !usuario || !correo) {
-    throw new AppError('Nombre, apellidos, usuario y correo son obligatorios.', 400);
+  if (!usuario) {
+    throw new AppError('El nombre de usuario es obligatorio.', 400);
   }
   if (!Number.isInteger(fk_rol)) {
     throw new AppError('Debe asignar un rol válido.', 400);

@@ -56,11 +56,41 @@ async function origen(req, res, next) {
   }
 }
 
+async function cierreDia(req, res, next) {
+  try {
+    const data = await cajaService.obtenerCierreDia(req.query, req.usuario);
+    return ok(res, data, 'Resumen de cierre del día consultado correctamente');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function registrarCierre(req, res, next) {
+  try {
+    const data = await cajaService.registrarCierreDia(req.body, req.usuario, obtenerIp(req));
+    return creado(res, data, 'Cierre del día registrado correctamente');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function listarCierres(req, res, next) {
+  try {
+    const data = await cajaService.listarCierres(req.query, req.usuario);
+    return okPaginado(res, data, 'Historial de cierres listado correctamente');
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   saldos,
   origen,
   listar,
   ultimasTasas,
   crear,
-  anular
+  anular,
+  cierreDia,
+  registrarCierre,
+  listarCierres
 };

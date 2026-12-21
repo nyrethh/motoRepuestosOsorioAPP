@@ -36,10 +36,15 @@ globalThis.VistaUsuarios = (function () {
       tb.innerHTML =
         lista
           .map(
-            (u) => `
+            (u) => {
+              const nombreCompleto = `${u.nombre || ''} ${u.apellidos || ''}`.trim();
+              const subNombre =
+                nombreCompleto && nombreCompleto.toLowerCase() !== String(u.usuario || '').toLowerCase()
+                  ? `<small>${esc(nombreCompleto)}</small>`
+                  : '';
+              return `
           <tr>
-            <td data-label="Nombre"><strong>${esc(u.nombre + ' ' + u.apellidos)}</strong></td>
-            <td data-label="Usuario">${esc(u.usuario)}<small>${esc(u.correo)}</small></td>
+            <td data-label="Usuario"><strong>${esc(u.usuario)}</strong>${subNombre}</td>
             <td data-label="Rol"><span class="badge">${esc(u.rol_nombre)}</span></td>
             <td data-label="Ubicación">${esc(u.ubicacion_nombre || 'Todas (Admin)')}</td>
             <td data-label="Último acceso">${u.ultimo_acceso ? date(u.ultimo_acceso) : 'Nunca'}</td>
@@ -47,9 +52,10 @@ globalThis.VistaUsuarios = (function () {
             <td data-label="Acciones">
               ${puedeEditar ? `<button type="button" class="button secondary small" data-edit-usu="${u.id_usuario}">Editar</button>` : '—'}
             </td>
-          </tr>`
+          </tr>`;
+            }
           )
-          .join('') || '<tr><td colspan="7" class="empty">Sin usuarios con estos filtros.</td></tr>';
+          .join('') || '<tr><td colspan="6" class="empty">Sin usuarios con estos filtros.</td></tr>';
 
       tb.querySelectorAll('[data-edit-usu]').forEach((b) => {
         b.onclick = () =>
@@ -116,26 +122,13 @@ globalThis.VistaUsuarios = (function () {
 
       <form id="form-usu" class="modal-form">
         <div class="form-grid">
-          <label>Nombre
-            <input type="text" name="nombre" id="u-nombre" value="${esc(u?.nombre || '')}" required maxlength="80">
-          </label>
-          <label>Apellidos
-            <input type="text" name="apellidos" value="${esc(u?.apellidos || '')}" required maxlength="80">
-          </label>
-        </div>
-
-        <div class="form-grid">
           <label>Usuario (login)
-            <input type="text" name="usuario" id="u-login" value="${esc(u?.usuario || '')}" required maxlength="50" autocomplete="off">
+            <input type="text" name="usuario" id="u-login" value="${esc(u?.usuario || '')}" required maxlength="30" autocomplete="off">
           </label>
-          <label>Correo
-            <input type="email" name="correo" value="${esc(u?.correo || '')}" required maxlength="100">
+          <label>Contraseña ${u ? '(vacía para conservar la actual)' : ''}
+            <input type="password" name="contrasena" ${u ? '' : 'required'} minlength="6" autocomplete="new-password">
           </label>
         </div>
-
-        <label>Contraseña ${u ? '(dejar vacía para conservar la actual)' : ''}
-          <input type="password" name="contrasena" ${u ? '' : 'required'} minlength="6" autocomplete="new-password">
-        </label>
 
         <div class="form-grid">
           <label>Rol base
@@ -444,10 +437,7 @@ globalThis.VistaUsuarios = (function () {
         }
 
         const body = {
-          nombre: String(fd.get('nombre')).trim(),
-          apellidos: String(fd.get('apellidos')).trim(),
           usuario: String(fd.get('usuario')).trim(),
-          correo: String(fd.get('correo')).trim(),
           fk_rol: fkRolFinal,
           fk_ubicacion: fd.get('fk_ubicacion') || null,
           estado_usu: fd.get('estado_usu') || 'A'

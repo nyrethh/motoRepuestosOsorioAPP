@@ -1,5 +1,6 @@
 const db = require('../database/db');
 const cajaRepository = require('../repository/cajaRepository');
+const cierreRepository = require('../repository/cierreRepository');
 const ubicacionRepository = require('../repository/ubicacionRepository');
 const auditoriaHelper = require('../utils/auditoriaHelper');
 const { validarYCalcularPago } = require('../utils/moneda');
@@ -238,6 +239,149 @@ async function anularMovimiento(idMovCaja, actor, ip) {
   });
 }
 
+function fechaHoyCaracas() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas' }).format(new Date());
+}
+
+function normalizarFechaISO(fechaParam) {
+  const txt = String(fechaParam || '').trim();
+  if (!txt) return fechaHoyCaracas();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(txt)) {
+    throw new AppError('Formato de fecha inválido. Usa YYYY-MM-DD.', 400);
+  }
+  return txt;
+}
+
+function redondear2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+async function obtenerCierreDia(query = {}, actor = null) {
+  const fecha = normalizarFechaISO(query.fecha);
+  const ubicacion = resolverUbicacionConsulta(query.ubicacion, actor);
+
+  const [resumen, saldosActuales] = await Promise.all([
+    cierreRepository.obtenerResumenDia({ fecha, ubicacion }),
+    cajaRepository.obtenerSaldos({ ubicacion })
+  ]);
+
+  const esperadoPorMoneda = {
+    USD: redondear2(saldosActuales.resumen_monedas?.USD),
+    COP: redondear2(saldosActuales.resumen_monedas?.COP),
+    VES: redondear2(saldosActuales.resumen_monedas?.VES),
+    USDT: redondear2(saldosActuales.resumen_monedas?.USDT)
+  };
+
+  let ubicacionNombre = 'Todas las sedes';
+  if (ubicacion) {
+    const ub = await ubicacionRepository.obtenerPorId(ubicacion);
+    ubicacionNombre = ub?.nombre || ubicacion;
+  }
+
+  return {
+    ...resumen,
+    ubicacion_nombre: ubicacionNombre,
+    esperado_por_moneda: esperadoPorMoneda
+  };
+}
+
+async function registrarCierreDia(datos = {}, actor, ip) {
+  const fecha = normalizarFechaISO(datos.fecha);
+  const ubicacion = resolverUbicacionConsulta(datos.ubicacion, actor);
+
+  const resumen = await obtenerCierreDia({ fecha, ubicacion }, actor);
+  const esperado = resumen.esperado_por_moneda;
+  const contadoInput = datos.contado_por_moneda || {};
+
+  const contado = {};
+  const diferencia = {};
+  let hayDiferencia = false;
+
+  for (const mon of cierreRepository.MONEDAS) {
+    const raw = contadoInput[mon];
+    const val = raw === undefined || raw === null || raw === '' ? esperado[mon] : Number(raw);
+    if (!Number.isFinite(val) || val < 0) {
+      throw new AppError(`El monto contado en ${mon} debe ser un número mayor o igual a 0.`, 400);
+    }
+    contado[mon] = redondear2(val);
+    diferencia[mon] = redondear2(contado[mon] - esperado[mon]);
+    if (Math.abs(diferencia[mon]) > 0.01) {
+      hayDiferencia = true;
+    }
+  }
+
+  const observaciones = datos.observaciones
+    ? String(datos.observaciones).trim().slice(0, 300)
+    : null;
+  const estado = hayDiferencia ? 'con_diferencia' : 'cuadrada';
+
+  return db.withTransaction(async (client) => {
+    const numero_cierre = await siguienteNumero(client, {
+      tabla: 'cierres_caja',
+      columna: 'numero_cierre',
+      prefijo: 'CC'
+    });
+
+    const idCierre = await cierreRepository.crearCierre(
+      {
+        numero_cierre,
+        fecha_cierre: fecha,
+        fk_ubicacion: ubicacion,
+        fk_usuario: actor.id_usuario,
+        facturas_total: resumen.facturacion.facturas_total,
+        facturas_contado: resumen.facturacion.facturas_contado,
+        facturas_credito: resumen.facturacion.facturas_credito,
+        facturas_anuladas: resumen.facturacion.facturas_anuladas,
+        total_facturado_base: resumen.facturacion.total_facturado_base,
+        ingresos_por_moneda: resumen.ingresos_por_moneda,
+        egresos_por_moneda: resumen.egresos_por_moneda,
+        esperado_por_moneda: esperado,
+        contado_por_moneda: contado,
+        diferencia_por_moneda: diferencia,
+        resumen_detalle: {
+          facturacion: resumen.facturacion,
+          retiros_por_moneda: resumen.retiros_por_moneda,
+          neto_dia_por_moneda: resumen.neto_dia_por_moneda,
+          ingresos_detalle: resumen.ingresos_detalle,
+          gastos_lista: resumen.gastos_lista,
+          facturas_credito: resumen.facturas_credito
+        },
+        observaciones,
+        estado
+      },
+      client
+    );
+
+    const creado = await cierreRepository.obtenerCierrePorId(idCierre, client);
+
+    await auditoriaHelper.registrar({
+      tabla: 'cierres_caja',
+      operacion: 'INSERT',
+      idRegistro: idCierre,
+      datosAnteriores: null,
+      datosNuevos: creado,
+      idUsuario: actor.id_usuario,
+      ip,
+      client
+    });
+
+    return creado;
+  });
+}
+
+async function listarCierres(query = {}, actor = null) {
+  const ubicacion = resolverUbicacionConsulta(query.ubicacion, actor);
+  const { page, limit, offset } = parsearPaginacion(query, { page: 1, limit: 25, maxLimit: 200 });
+  return cierreRepository.listarCierres({
+    ubicacion,
+    desde: query.desde || null,
+    hasta: query.hasta || null,
+    page,
+    limit,
+    offset
+  });
+}
+
 module.exports = {
   CATEGORIAS_GASTO,
   obtenerSaldos,
@@ -245,5 +389,8 @@ module.exports = {
   listarMovimientos,
   obtenerUltimasTasas,
   registrarMovimiento,
-  anularMovimiento
+  anularMovimiento,
+  obtenerCierreDia,
+  registrarCierreDia,
+  listarCierres
 };

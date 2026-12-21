@@ -28,4 +28,8 @@ router.post(
 
 router.post('/movimientos/:id/anular', requerirPermiso('caja.anular'), cajaController.anular);
 
+router.get('/cierre-dia', requerirPermiso('caja.ver'), cajaController.cierreDia);
+router.get('/cierres', requerirPermiso('caja.ver'), cajaController.listarCierres);
+router.post('/cierres', requerirPermiso('caja.operar'), cajaController.registrarCierre);
+
 module.exports = router;

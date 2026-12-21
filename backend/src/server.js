@@ -3,6 +3,7 @@ const express = require('express');
 const config = require('./config/environment');
 const db = require('./database/db');
 const { asegurarPermisosSistema } = require('./database/permisosBootstrap');
+const { asegurarTablaCierres } = require('./database/cierresBootstrap');
 const { manejadorErrores, rutaNoEncontrada } = require('./middleware/errores');
 const { verificarToken } = require('./middleware/auth');
 const { requerirPermiso, requerirAlgunPermiso } = require('./middleware/permisos');
@@ -45,10 +46,13 @@ app.use(express.urlencoded({ extended: true }));
 
 // Sincronizacipin  de permisos adicionales (una vez por cold start en local o Vercel)
 let permisosBootstrapPromise = null;
+function ejecutarBootstrapEsquema() {
+  return Promise.all([asegurarPermisosSistema(), asegurarTablaCierres()]);
+}
 app.use('/api', async (req, res, next) => {
   if (!permisosBootstrapPromise) {
-    permisosBootstrapPromise = asegurarPermisosSistema().catch((err) => {
-      console.error('[ERP] No se pudieron sincronizar permisos adicionales:', err.message);
+    permisosBootstrapPromise = ejecutarBootstrapEsquema().catch((err) => {
+      console.error('[ERP] No se pudieron sincronizar permisos/esquema adicionales:', err.message);
       permisosBootstrapPromise = null;
     });
   }
@@ -118,8 +122,8 @@ app.get('*', (req, res) => {
 app.use(manejadorErrores);
 
 function iniciar() {
-  asegurarPermisosSistema().catch((err) => {
-    console.error('[ERP] No se pudieron sincronizar permisos adicionales:', err.message);
+  ejecutarBootstrapEsquema().catch((err) => {
+    console.error('[ERP] No se pudieron sincronizar permisos/esquema adicionales:', err.message);
   });
   return app.listen(config.port, () => {
     console.log(`[ERP] Moto Repuestos Osorio escuchando en http://localhost:${config.port}`);

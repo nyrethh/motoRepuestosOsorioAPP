@@ -1,6 +1,6 @@
--- ============================================================================
+
 -- SEED INICIAL — ERP "Moto Repuestos Osorio"
--- ============================================================================
+
 -- Carga idempotente de:
 --   1. Catálogo completo de permisos (38 permisos, formato modulo.accion)
 --   2. Ubicaciones iniciales (Deposito Principal, Sucursal 1, Sucursal 2)
@@ -9,15 +9,14 @@
 --   5. Usuario inicial: admin / admin123 (hash bcrypt 10 rounds, sin ubicación)
 --
 -- IMPORTANTE: Cambie la contraseña de "admin" inmediatamente tras el primer ingreso.
--- ============================================================================
+
 
 SET client_encoding = 'UTF8';
 
 BEGIN;
 
--- ============================================================================
 -- 1. PERMISOS (38 permisos — Sección 6.1)
--- ============================================================================
+
 INSERT INTO permisos (nombre, descripcion) VALUES
     -- Dashboard
     ('dashboard.ver',          'Ver panel principal y métricas generales'),
@@ -165,9 +164,8 @@ JOIN permisos p ON p.nombre IN (
 WHERE r.nombre = 'Almacenista'
 ON CONFLICT DO NOTHING;
 
--- ============================================================================
 -- 5. USUARIO ADMINISTRADOR INICIAL (admin / admin123)
--- ============================================================================
+
 INSERT INTO usuarios (nombre, apellidos, usuario, correo, contrasena, fk_rol, fk_ubicacion, estado_usu)
 SELECT
     'Administrador',

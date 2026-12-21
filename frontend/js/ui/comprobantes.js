@@ -1294,6 +1294,261 @@ globalThis.ErpComprobantes = (function () {
     });
   }
 
+  function normalizarCierre(c) {
+    const fecha = String(c.fecha || c.fecha_cierre || '').slice(0, 10);
+    const numero = c.numero_cierre || `CIERRE-${fecha}`;
+    const sede = c.ubicacion_nombre || 'Todas las sedes';
+    const fact = c.facturacion || c.resumen_detalle?.facturacion || {
+      facturas_total: Number(c.facturas_total || 0),
+      facturas_contado: Number(c.facturas_contado || 0),
+      facturas_credito: Number(c.facturas_credito || 0),
+      facturas_anuladas: Number(c.facturas_anuladas || 0),
+      total_facturado_base: Number(c.total_facturado_base || 0)
+    };
+    const ing = c.ingresos_por_moneda || {};
+    const egr = c.egresos_por_moneda || {};
+    const ret = c.retiros_por_moneda || c.resumen_detalle?.retiros_por_moneda || {};
+    const esp = c.esperado_por_moneda || {};
+    const cont = c.contado_por_moneda || null;
+    const diff = c.diferencia_por_moneda || null;
+    const creds = c.facturas_credito && Array.isArray(c.facturas_credito)
+      ? c.facturas_credito
+      : c.resumen_detalle?.facturas_credito || [];
+    const detalle = c.ingresos_detalle || c.resumen_detalle?.ingresos_detalle || [];
+    const usuario = c.usuario_login || S?.user?.usuario || 'Sistema';
+    const estado = c.estado || null;
+    const obs = c.observaciones || '';
+    return { fecha, numero, sede, fact, ing, egr, ret, esp, cont, diff, creds, detalle, usuario, estado, obs };
+  }
+
+  function construirTextoCierreDia(raw) {
+    const d = normalizarCierre(raw);
+    const lineas = [
+      `*MOTO REPUESTOS OSORIO · CIERRE DEL DIA*`,
+      `Sede: ${d.sede}`,
+      `Fecha: ${d.fecha}${raw.numero_cierre ? ' · Acta: ' + d.numero_cierre : ''}`,
+      `Facturas emitidas: ${d.fact.facturas_total} (${d.fact.facturas_contado} contado / ${d.fact.facturas_credito} credito${d.fact.facturas_anuladas ? ' / ' + d.fact.facturas_anuladas + ' anulada(s)' : ''})`,
+      `Total facturado: ${money(d.fact.total_facturado_base, 'USD')}`,
+      ``,
+      `*Ingresos cobrados hoy:*`,
+      `- USD: ${money(d.ing.USD || 0, 'USD')}`,
+      `- COP: ${money(d.ing.COP || 0, 'COP')}`,
+      `- VES: ${money(d.ing.VES || 0, 'VES')}`
+    ];
+    if (Number(d.ing.USDT || 0) > 0) lineas.push(`- USDT: ${money(d.ing.USDT, 'USDT')}`);
+
+    const gastosTxt = ['USD', 'COP', 'VES', 'USDT']
+      .filter((m) => Number(d.egr[m] || 0) > 0)
+      .map((m) => money(d.egr[m], m));
+    if (gastosTxt.length) {
+      lineas.push(`Gastos caja chica hoy: ${gastosTxt.join(' | ')}`);
+    }
+
+    if (d.creds.length) {
+      lineas.push(``, `*Facturas a credito hoy (${d.creds.length}):*`);
+      d.creds.forEach((cr) => {
+        lineas.push(
+          `- ${cr.numero_factura || cr.numero_venta} | ${cr.cliente_nombre || 'Cliente'} | Total ${money(cr.total_base, 'USD')} | Saldo ${money(cr.saldo_base, 'USD')}`
+        );
+      });
+    } else {
+      lineas.push(``, `Sin facturas a credito en esta fecha.`);
+    }
+
+    if (d.estado) {
+      lineas.push(``, `Arqueo fisico: ${d.estado === 'cuadrada' ? 'Cuadrada' : 'Con diferencia'}`);
+    }
+    if (d.obs) lineas.push(`Notas: ${d.obs}`);
+    return lineas.join('\n');
+  }
+
+  function construirSheetCierreDia(raw) {
+    const d = normalizarCierre(raw);
+    const qrPayload = [
+      'MOTO REPUESTOS OSORIO',
+      `CIERRE: ${d.numero}`,
+      `FECHA: ${d.fecha}`,
+      `SEDE: ${d.sede}`,
+      `FACTURAS: ${d.fact.facturas_total} (CRED: ${d.fact.facturas_credito})`,
+      `USD: ${Number(d.ing.USD || 0).toFixed(2)} | COP: ${Number(d.ing.COP || 0).toFixed(2)} | VES: ${Number(d.ing.VES || 0).toFixed(2)}`
+    ].join('\n');
+    const qrSvg = generarQrSvg(qrPayload);
+
+    const filasMonedas = ['USD', 'COP', 'VES', 'USDT']
+      .filter(
+        (m) =>
+          Number(d.ing[m] || 0) !== 0 ||
+          Number(d.egr[m] || 0) !== 0 ||
+          Number(d.esp[m] || 0) !== 0 ||
+          (d.cont && Number(d.cont[m] || 0) !== 0)
+      )
+      .map((m) => {
+        const contTxt = d.cont ? money(d.cont[m] || 0, m) : '—';
+        const diffVal = d.diff ? Number(d.diff[m] || 0) : null;
+        const diffTxt =
+          diffVal === null
+            ? '—'
+            : Math.abs(diffVal) <= 0.01
+              ? 'Cuadrada'
+              : `${diffVal < 0 ? 'Faltante' : 'Sobrante'} ${money(Math.abs(diffVal), m)}`;
+        return `
+          <tr>
+            <td><strong>${m}</strong></td>
+            <td class="num">${money(d.ing[m] || 0, m)}</td>
+            <td class="num">${money(d.egr[m] || 0, m)}</td>
+            <td class="num">${money(d.esp[m] || 0, m)}</td>
+            <td class="num">${contTxt}</td>
+            <td class="num">${esc(diffTxt)}</td>
+          </tr>`;
+      })
+      .join('');
+
+    const filasCreds = d.creds
+      .map(
+        (cr, i) => `
+        <tr>
+          <td>${String(i + 1).padStart(2, '0')}</td>
+          <td><strong>${esc(cr.numero_factura || cr.numero_venta)}</strong></td>
+          <td>${esc(cr.cliente_nombre || 'Cliente general')}</td>
+          <td class="num">${money(cr.total_base, 'USD')}</td>
+          <td class="num">${money(cr.abonado_base || 0, 'USD')}</td>
+          <td class="num"><strong>${money(cr.saldo_base, 'USD')}</strong></td>
+        </tr>`
+      )
+      .join('');
+
+    return `
+      <div class="inv-sheet">
+        <div class="inv-body">
+          <div class="inv-top">
+            <div class="inv-logo-flag">
+              <div class="inv-logo-icon">${KIRO_LOGO_SVG}</div>
+              <strong>Moto Repuestos Osorio</strong>
+              <small>Kiro - Inventario</small>
+            </div>
+            <div class="inv-doc-heading">
+              <h1 style="font-size:24px">CIERRE DEL DÍA</h1>
+              <div class="inv-doc-sub">${esc(d.numero)} · ${esc(d.fecha)}</div>
+            </div>
+          </div>
+
+          <div class="inv-info-grid">
+            <div>
+              <div class="inv-kicker">Sucursal / Alcance</div>
+              <div class="inv-client-name" style="font-size:17px">${esc(d.sede)}</div>
+              <div class="inv-kv">
+                <span>Facturas emitidas:</span><strong>${num(d.fact.facturas_total)}</strong>
+                <span>Contado / Crédito:</span><strong>${num(d.fact.facturas_contado)} / ${num(d.fact.facturas_credito)}</strong>
+                <span>Anuladas:</span><strong>${num(d.fact.facturas_anuladas)}</strong>
+              </div>
+            </div>
+            <div class="inv-right-meta">
+              <div class="inv-kv">
+                <span>Fecha cierre:</span><strong>${esc(d.fecha)}</strong>
+                <span>Facturado total:</span><strong>${money(d.fact.total_facturado_base, 'USD')}</strong>
+                <span>Responsable:</span><strong>${esc(d.usuario)}</strong>
+                <span>Estado:</span><strong>${d.estado ? (d.estado === 'cuadrada' ? 'Cuadrada' : 'Con diferencia') : 'Consulta previa'}</strong>
+              </div>
+            </div>
+          </div>
+
+          <table class="inv-table">
+            <thead>
+              <tr>
+                <th>Moneda</th>
+                <th class="num">Ingresos hoy</th>
+                <th class="num">Gastos hoy</th>
+                <th class="num">Esperado caja</th>
+                <th class="num">Contado</th>
+                <th class="num">Diferencia</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filasMonedas || '<tr><td colspan="6" style="text-align:center;color:#64748B">Sin movimientos registrados en esta fecha.</td></tr>'}
+            </tbody>
+          </table>
+
+          ${
+            d.creds.length
+              ? `
+            <div style="margin-top:18px;font-size:12px;font-weight:700;color:#1E293B;text-transform:uppercase;letter-spacing:.04em">
+              Facturas emitidas a crédito (${d.creds.length})
+            </div>
+            <table class="inv-table" style="margin-top:6px">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Factura</th>
+                  <th>Cliente</th>
+                  <th class="num">Total</th>
+                  <th class="num">Abono</th>
+                  <th class="num">Saldo CxC</th>
+                </tr>
+              </thead>
+              <tbody>${filasCreds}</tbody>
+            </table>`
+              : ''
+          }
+
+          <div class="inv-summary-row" style="margin-top:20px">
+            <div class="inv-due-qr">
+              ${qrSvg ? `<div class="inv-qr-box">${qrSvg}<span>QR · ${esc(d.numero)}</span></div>` : ''}
+              <div class="inv-due-box">
+                <div class="inv-due-label">Facturado del día</div>
+                <div class="inv-due-amount">${money(d.fact.total_facturado_base, 'USD')}</div>
+                <div class="inv-due-note">${d.obs ? esc(d.obs) : `${num(d.fact.facturas_total)} factura(s) emitida(s)`}</div>
+              </div>
+            </div>
+            <div class="inv-signature" style="align-self:end">
+              <div class="inv-signature-line">Firma del responsable</div>
+              <small>${esc(d.usuario)}</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="inv-footer-wrap">
+          <div class="inv-footer-contact">
+            <div><strong>Empresa:</strong> Moto Repuestos Osorio</div>
+            <div><strong>Sistema:</strong> Kiro - Inventario</div>
+            <div><strong>Fecha:</strong> ${esc(d.fecha)}</div>
+          </div>
+          <div class="inv-footer-strip"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function imprimirCierreDia(c) {
+    const d = normalizarCierre(c);
+    imprimirHtml(`Cierre del día ${d.fecha}`, construirSheetCierreDia(c));
+  }
+
+  function compartirPdfCierreDia(c) {
+    const d = normalizarCierre(c);
+    const archivo = `${d.numero.replace(/[^\w-]/g, '_')}.pdf`;
+    return generarYCompartirPdf({
+      nombreArchivo: archivo,
+      sheetHtml: construirSheetCierreDia(c),
+      titulo: `Cierre del día ${d.fecha}`,
+      textoResumen: construirTextoCierreDia(c)
+    });
+  }
+
+  function whatsappCierreDia(c) {
+    const d = normalizarCierre(c);
+    const archivo = `${d.numero.replace(/[^\w-]/g, '_')}.pdf`;
+    abrirModalWhatsApp({
+      titulo: `Enviar cierre ${d.fecha} por WhatsApp`,
+      telefono: '',
+      texto: construirTextoCierreDia(c),
+      pdfConfig: {
+        nombreArchivo: archivo,
+        sheetHtml: construirSheetCierreDia(c),
+        titulo: `Cierre del día ${d.fecha}`
+      }
+    });
+  }
+
   return {
     detectarPaisYNumero,
     generarQrSvg,
@@ -1309,6 +1564,9 @@ globalThis.ErpComprobantes = (function () {
     whatsappTraslado,
     imprimirMovimientoCaja,
     compartirPdfMovimientoCaja,
-    whatsappMovimientoCaja
+    whatsappMovimientoCaja,
+    imprimirCierreDia,
+    compartirPdfCierreDia,
+    whatsappCierreDia
   };
 })();
