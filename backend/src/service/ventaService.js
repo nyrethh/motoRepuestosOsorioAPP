@@ -1,6 +1,7 @@
 const db = require('../database/db');
 const settingsStore = require('../config/settingsStore');
 const ventaRepository = require('../repository/ventaRepository');
+const cierreRepository = require('../repository/cierreRepository');
 const clienteRepository = require('../repository/clienteRepository');
 const ubicacionRepository = require('../repository/ubicacionRepository');
 const productoRepository = require('../repository/productoRepository');
@@ -283,6 +284,20 @@ async function anular(idVenta, actor, ip) {
   if (!anterior) throw new AppError('Venta no encontrada.', 404);
   if (anterior.estado_venta === 'anulada') {
     throw new AppError('La venta ya se encuentra anulada.', 409);
+  }
+
+  const timestamps = [anterior.fecha, ...(anterior.pagos || []).map((p) => p.fecha_pago)].filter(Boolean);
+  for (const ts of timestamps) {
+    const cierreBloq = await cierreRepository.buscarCierreBloqueantePorTimestamp({
+      timestamp: ts,
+      ubicaciones: [anterior.fk_ubicacion_origen]
+    });
+    if (cierreBloq) {
+      throw new AppError(
+        `No se puede anular la venta ${anterior.numero_venta}: la caja de ${cierreBloq.ubicacion_nombre} para el ${cierreBloq.fecha_str} ya fue cerrada (${cierreBloq.numero_cierre}).`,
+        409
+      );
+    }
   }
 
   return db.withTransaction(async (client) => {

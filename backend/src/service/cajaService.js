@@ -220,6 +220,17 @@ async function anularMovimiento(idMovCaja, actor, ip) {
     throw new AppError('Este movimiento ya fue anulado.', 400);
   }
 
+  const cierreBloq = await cierreRepository.buscarCierreBloqueantePorTimestamp({
+    timestamp: anterior.fecha,
+    ubicaciones: [anterior.fk_ubicacion_origen, anterior.fk_ubicacion_destino]
+  });
+  if (cierreBloq) {
+    throw new AppError(
+      `No se puede anular ${anterior.numero_movimiento}: la caja de ${cierreBloq.ubicacion_nombre} para el ${cierreBloq.fecha_str} ya fue cerrada (${cierreBloq.numero_cierre}). Registra un movimiento de ajuste en la fecha actual.`,
+      409
+    );
+  }
+
   return db.withTransaction(async (client) => {
     await cajaRepository.marcarAnulado(id, client);
     const actualizado = await cajaRepository.obtenerPorId(id, client);
@@ -289,6 +300,17 @@ async function registrarCierreDia(datos = {}, actor, ip) {
     throw new AppError(
       'Selecciona una sucursal específica para registrar el arqueo físico y guardar el cierre.',
       400
+    );
+  }
+
+  const cierreExistente = await cierreRepository.buscarCierreBloqueante({
+    fecha,
+    ubicaciones: [ubicacion]
+  });
+  if (cierreExistente) {
+    throw new AppError(
+      `Ya existe un cierre registrado (${cierreExistente.numero_cierre}) para ${cierreExistente.ubicacion_nombre} en la fecha ${fecha}. El cierre diario (Corte Z) es único e inmutable.`,
+      409
     );
   }
 

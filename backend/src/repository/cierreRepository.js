@@ -381,10 +381,56 @@ async function listarCierres({
   return extraerPaginacion(rows, { page: page || 1, limit });
 }
 
+async function buscarCierreBloqueante({ fecha, ubicaciones = [] }, client = db) {
+  const lista = [...new Set((ubicaciones || []).filter(Boolean))];
+  if (!fecha || !lista.length) return null;
+
+  const { rows } = await client.query(
+    `SELECT
+       cc.id_cierre,
+       cc.numero_cierre,
+       TO_CHAR(cc.fecha_cierre, 'YYYY-MM-DD') AS fecha_str,
+       cc.fk_ubicacion,
+       COALESCE(ub.nombre, 'Todas las sedes') AS ubicacion_nombre
+     FROM cierres_caja cc
+     LEFT JOIN ubicaciones ub ON ub.id_ubicacion = cc.fk_ubicacion
+     WHERE cc.fecha_cierre = $1::date
+       AND (cc.fk_ubicacion = ANY($2::text[]) OR cc.fk_ubicacion IS NULL)
+     ORDER BY cc.id_cierre DESC
+     LIMIT 1`,
+    [fecha, lista]
+  );
+  return rows[0] || null;
+}
+
+async function buscarCierreBloqueantePorTimestamp({ timestamp, ubicaciones = [] }, client = db) {
+  const lista = [...new Set((ubicaciones || []).filter(Boolean))];
+  if (!timestamp || !lista.length) return null;
+
+  const { rows } = await client.query(
+    `SELECT
+       cc.id_cierre,
+       cc.numero_cierre,
+       TO_CHAR(cc.fecha_cierre, 'YYYY-MM-DD') AS fecha_str,
+       cc.fk_ubicacion,
+       COALESCE(ub.nombre, 'Todas las sedes') AS ubicacion_nombre
+     FROM cierres_caja cc
+     LEFT JOIN ubicaciones ub ON ub.id_ubicacion = cc.fk_ubicacion
+     WHERE cc.fecha_cierre = ($1::timestamptz AT TIME ZONE '${TZ}')::date
+       AND (cc.fk_ubicacion = ANY($2::text[]) OR cc.fk_ubicacion IS NULL)
+     ORDER BY cc.id_cierre DESC
+     LIMIT 1`,
+    [timestamp, lista]
+  );
+  return rows[0] || null;
+}
+
 module.exports = {
   MONEDAS,
   obtenerResumenDia,
   obtenerSaldosAlCorte,
+  buscarCierreBloqueante,
+  buscarCierreBloqueantePorTimestamp,
   crearCierre,
   obtenerCierrePorId,
   listarCierres
