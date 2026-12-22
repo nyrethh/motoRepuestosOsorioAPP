@@ -313,37 +313,64 @@ globalThis.VistaEntradas = (function () {
   }
 
   async function abrirModalRegistrarEntrada(ubicacionesParam = null) {
-    const [ubicRes, provRes, varRes, tasasRes] = await Promise.all([
+    const main = $('#main-view');
+    if (!main) return;
+
+    main.innerHTML = `
+      <div class="heading" aria-busy="true">
+        <div style="display:grid;gap:8px">
+          <span class="skel skel-title"></span>
+          <span class="skel skel-sub" style="width:280px"></span>
+        </div>
+      </div>
+      <section class="panel" style="max-width:840px" aria-hidden="true">
+        <div class="skel-table-stack">
+          <div class="skel-table-row"><span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span></div>
+          <div class="skel-table-row"><span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span></div>
+          <div class="skel-table-row"><span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span><span class="skel skel-line"></span></div>
+        </div>
+      </section>
+    `;
+
+    const [ubicRes, provRes, varRes, tasasRes, catRes, prodRes] = await Promise.all([
       ubicacionesParam ? Promise.resolve({ data: ubicacionesParam }) : ErpApi.get('/ubicaciones'),
       ErpApi.get('/proveedores?estado=A'),
       ErpApi.get('/variantes?estado=A&excluir_servicios=true'),
-      ErpApi.get('/cxp/ultima-tasa', { silent403: true }).catch(() => ({ data: {} }))
+      ErpApi.get('/cxp/ultima-tasa', { silent403: true }).catch(() => ({ data: {} })),
+      ErpApi.get('/categorias?estado=A', { silent403: true }).catch(() => ({ data: [] })),
+      ErpApi.get('/productos?estado=A', { silent403: true }).catch(() => ({ data: [] }))
     ]);
 
     const ubicaciones = ubicRes.data || [];
     const proveedores = provRes.data || [];
-    const variantes = varRes.data || [];
+    let variantes = varRes.data || [];
     const ultimasTasas = tasasRes.data || {};
+    const categorias = catRes.data || [];
+    let productosFisicos = (prodRes.data || []).filter((p) => !p.es_servicio);
     const monedaBase = ErpMoneda.getBase();
     const puedeCrearProveedor = tienePermiso('proveedores.crear');
+    const puedeCrearProducto = tienePermiso('catalogo.crear');
 
-    // Estado interno del modal
     let varianteSeleccionada = null;
     let liveSearch = null;
-    const entradasLote = []; // Entradas acumuladas para el mismo proveedor
+    const entradasLote = [];
     let monedaCompra = monedaBase;
     let tasaCompra = 1;
 
     const ubicFija = S?.user?.fk_ubicacion || null;
     const ubicInicial = ubicFija || ubicaciones[0]?.id_ubicacion || '';
 
-    openModal(
-      `
-      <h2>Registrar entrada</h2>
-      <p>Registra el serial individual de cada moto recibida.</p>
+    main.innerHTML = `
+      <div class="heading">
+        <div>
+          <h1>Registrar entrada de mercancía</h1>
+          <p>Carga motos con serial o accesorios al inventario. Si el producto o variante no existe, créalo aquí mismo.</p>
+        </div>
+        <button type="button" class="button secondary" id="btn-volver-entradas">← Volver</button>
+      </div>
 
+      <section class="panel" style="max-width:860px">
       <form id="form-registrar-entrada" class="modal-form" novalidate>
-        <!-- 1. PROVEEDOR PRIMERO -->
         <div class="provider-step">
           <div class="field-header-row">
             <label for="ent-m-proveedor">Proveedor</label>
@@ -388,13 +415,106 @@ globalThis.VistaEntradas = (function () {
           </div>
         </div>
 
-        <!-- Entradas ya agregadas para este proveedor -->
         <div id="ent-m-queue-box" class="entry-queue" hidden></div>
 
-        <!-- 2. BUSCADOR EN VIVO DE PRODUCTO -->
-        <div id="ent-m-product-search"></div>
+        <div class="provider-step">
+          <div class="field-header-row">
+            <span style="font-size:12px;font-weight:600;color:#4B5666">Producto / Variante</span>
+            <div class="field-header-actions">
+              ${puedeCrearProducto ? `<button type="button" class="inline-link" id="btn-toggle-quick-prod">+ Nuevo producto / variante</button>` : ''}
+            </div>
+          </div>
+          <div id="ent-m-product-search"></div>
 
-        <!-- 3. DESTINO Y CANTIDAD -->
+          <div id="quick-prod-box" class="quick-provider-box" hidden>
+            <div class="field-header-row" style="margin-bottom:10px">
+              <div class="quick-provider-title" style="margin:0">Crear producto o variante sin salir</div>
+              <div class="rep-branch-pills" id="qprod-mode-pills">
+                <button type="button" class="rep-branch-pill active" data-qpmode="nuevo">Producto nuevo</button>
+                <button type="button" class="rep-branch-pill" data-qpmode="variante">Variante de existente</button>
+              </div>
+            </div>
+
+            <div id="qprod-pane-nuevo">
+              <div class="form-grid" style="gap:10px">
+                <label>Código
+                  <input type="text" id="qpr-codigo" class="codigo" maxlength="20">
+                </label>
+                <label>Nombre del producto
+                  <input type="text" id="qpr-nombre" maxlength="100">
+                </label>
+              </div>
+              <div class="form-grid" style="gap:10px;margin-top:8px">
+                <label>Categoría
+                  <select id="qpr-cat">
+                    ${categorias.map((c) => `<option value="${c.id_categoria}">${esc(c.nombre)}</option>`).join('')}
+                  </select>
+                </label>
+                <label>Tipo de control
+                  <select id="qpr-tipo">
+                    <option value="true">Moto (requiere serial único)</option>
+                    <option value="false">Accesorio / Repuesto (por cantidad)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="form-grid-3" style="gap:10px;margin-top:8px">
+                <label>Costo compra (USD)
+                  <input type="number" step="0.01" min="0" id="qpr-pcompra" value="0" inputmode="decimal">
+                </label>
+                <label>Precio venta (USD)
+                  <input type="number" step="0.01" min="0" id="qpr-pventa" value="0" inputmode="decimal">
+                </label>
+                <label>Stock mínimo
+                  <input type="number" min="0" id="qpr-smin" value="2" inputmode="numeric">
+                </label>
+              </div>
+              <div id="qpr-moto-fields" class="form-grid-3" style="gap:10px;margin-top:8px">
+                <label>Cilindrada
+                  <input type="text" id="qpr-cil" maxlength="10">
+                </label>
+                <label>Color
+                  <input type="text" id="qpr-color" maxlength="30">
+                </label>
+                <label>Año modelo
+                  <input type="number" id="qpr-anio" min="1950" max="2100">
+                </label>
+              </div>
+            </div>
+
+            <div id="qprod-pane-variante" hidden>
+              <div>
+                <div style="font-size:12px;font-weight:600;color:#4B5666;margin-bottom:4px">Producto existente</div>
+                <div id="qvar-prod-search"></div>
+              </div>
+              <div class="form-grid-3" style="gap:10px;margin-top:8px">
+                <label>Cilindrada
+                  <input type="text" id="qvar-cil" maxlength="10">
+                </label>
+                <label>Color
+                  <input type="text" id="qvar-color" maxlength="30">
+                </label>
+                <label>Año modelo
+                  <input type="number" id="qvar-anio" min="1950" max="2100">
+                </label>
+              </div>
+              <div class="form-grid" style="gap:10px;margin-top:8px">
+                <label>Código de barras (opcional)
+                  <input type="text" id="qvar-barras" maxlength="50">
+                </label>
+                <label>Stock mínimo de alerta
+                  <input type="number" min="0" id="qvar-smin" value="2" inputmode="numeric">
+                </label>
+              </div>
+            </div>
+
+            <div class="error" id="qpr-err" role="alert"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+              <button type="button" class="button secondary small" id="btn-cancel-quick-prod">Cancelar</button>
+              <button type="button" class="button small" id="btn-save-quick-prod">Guardar y seleccionar</button>
+            </div>
+          </div>
+        </div>
+
         <div class="form-grid">
           <label>Destino
             <select id="ent-m-destino" name="fk_ubicacion_destino" ${ubicFija ? 'disabled' : 'required'}>
@@ -411,7 +531,6 @@ globalThis.VistaEntradas = (function () {
           </label>
         </div>
 
-        <!-- Moneda de compra y tasa de cambio (siempre Unidades por 1 USD) -->
         <div class="currency-bar">
           <div class="form-grid" style="gap:10px">
             <label>Moneda de compra
@@ -426,7 +545,6 @@ globalThis.VistaEntradas = (function () {
           <div id="ent-tasa-alert" style="margin-top:10px" hidden></div>
         </div>
 
-        <!-- Costo unitario en la moneda elegida (se guarda convertido a USD) -->
         <div class="form-grid">
           <label><span id="ent-m-costo-lbl">Costo unitario (USD)</span>
             <input type="number" id="ent-m-costo" step="0.01" min="0" value="0" inputmode="decimal" required>
@@ -438,7 +556,6 @@ globalThis.VistaEntradas = (function () {
           </div>
         </div>
 
-        <!-- Datos de pago si es contado -->
         <div id="ent-m-pago-box" class="pos-pago-box" hidden>
           <div class="pos-pago-title">Datos del pago al proveedor (contado)</div>
           <div class="form-grid" style="gap:10px">
@@ -453,7 +570,6 @@ globalThis.VistaEntradas = (function () {
           </div>
         </div>
 
-        <!-- Abono inicial opcional si la compra es a crédito -->
         <div id="ent-m-credito-box" class="pos-pago-box">
           <div class="field-header-row">
             <div class="pos-pago-title" style="margin:0">Compra a crédito (CxP)</div>
@@ -493,17 +609,14 @@ globalThis.VistaEntradas = (function () {
           </div>
         </div>
 
-        <!-- 4. SERIALES DINÁMICOS DE CADA MOTO -->
         <div id="ent-m-seriales-wrap">
           <p class="caption" style="margin:0">Selecciona el producto y una cantidad de 1 a 100 motos.</p>
         </div>
 
-        <!-- 5. OBSERVACIONES -->
         <label>Observaciones (opcional)
           <textarea id="ent-m-obs" rows="2" maxlength="255"></textarea>
         </label>
 
-        <!-- 6. REALIZAR OTRA ENTRADA PARA ESTE PROVEEDOR -->
         <div class="add-another-wrap">
           <button type="button" class="add-another-link" id="btn-otra-entrada">
             <span aria-hidden="true">+</span> Realizar otra entrada para este proveedor
@@ -514,13 +627,14 @@ globalThis.VistaEntradas = (function () {
         <div class="error" id="ent-m-error" role="alert"></div>
 
         <div class="form-footer">
-          <button type="button" class="button secondary" onclick="closeModal()">Cancelar</button>
+          <button type="button" class="button secondary" id="btn-cancel-entrada">Cancelar</button>
           <button type="submit" class="button" id="btn-guardar-entrada">Guardar movimiento</button>
         </div>
       </form>
-    `,
-      { maxWidth: '600px' }
-    );
+      </section>
+    `;
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     const provSearch = LiveProviderSearch.mount($('#ent-m-prov-search'), {
       items: proveedores,
@@ -741,35 +855,234 @@ globalThis.VistaEntradas = (function () {
       });
     };
 
-    // Montar buscador en vivo de producto
-    liveSearch = LiveProductSearch.mount($('#ent-m-product-search'), {
-      items: variantes,
-      label: 'Buscar producto por nombre, modelo o código',
-      placeholder: 'Escribe el nombre, modelo o código…',
-      onSelect: (v) => {
-        varianteSeleccionada = v;
-        const costoUsd = Number(v.precio_compra_base || 0);
-        const t = getTasaActiva();
-        if (monedaCompra === 'USD') {
-          inpCosto.value = costoUsd.toFixed(2);
-        } else if (Number.isFinite(t) && t > 0) {
-          inpCosto.value = ErpMoneda.desdeBase(costoUsd, monedaCompra, t).toFixed(2);
-        } else {
-          inpCosto.value = '';
+    const qvarProdSearch = $('#qvar-prod-search')
+      ? LiveCatalogSearch.mount($('#qvar-prod-search'), {
+          items: productosFisicos,
+          placeholder: 'Escribe nombre o código del producto existente…'
+        })
+      : null;
+
+    const abrirQuickProdConTexto = (texto = '') => {
+      const box = $('#quick-prod-box');
+      if (!box) return;
+      if (varianteSeleccionada) {
+        if (qvarProdSearch && varianteSeleccionada.fk_producto) {
+          qvarProdSearch.selectByCode(varianteSeleccionada.fk_producto, { silent: true });
         }
-        actualizarSubtotal();
-        renderSerialInputs();
-        mostrarError('');
-        if (entradasLote.length) renderQueue();
-      },
-      onClear: () => {
-        varianteSeleccionada = null;
-        inpCosto.value = 0;
-        actualizarSubtotal();
-        renderSerialInputs();
-        if (entradasLote.length) renderQueue();
+        liveSearch?.clear();
       }
-    });
+      box.hidden = false;
+      const btnNuevoMode = box.querySelector('[data-qpmode="nuevo"]');
+      btnNuevoMode?.click();
+      if (texto) {
+        const inpNom = $('#qpr-nombre');
+        if (inpNom) inpNom.value = texto;
+        const inpCod = $('#qpr-codigo');
+        if (inpCod && !inpCod.value.trim()) {
+          const sugCod = texto
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toUpperCase()
+            .replace(/[^A-Z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 16);
+          inpCod.value = sugCod;
+        }
+      }
+      $('#qpr-pcompra')?.focus();
+    };
+
+    const montarBuscadorProducto = (variantePreseleccionada = null) => {
+      liveSearch?.destroy();
+      liveSearch = LiveProductSearch.mount($('#ent-m-product-search'), {
+        items: variantes,
+        label: 'Buscar producto por nombre, modelo o código',
+        placeholder: 'Escribe el nombre, modelo o código…',
+        createLabel: 'Crear producto',
+        onCreateNew: puedeCrearProducto ? abrirQuickProdConTexto : null,
+        onSelect: (v) => {
+          varianteSeleccionada = v;
+          const costoUsd = Number(v.precio_compra_base || 0);
+          const t = getTasaActiva();
+          if (monedaCompra === 'USD') {
+            inpCosto.value = costoUsd.toFixed(2);
+          } else if (Number.isFinite(t) && t > 0) {
+            inpCosto.value = ErpMoneda.desdeBase(costoUsd, monedaCompra, t).toFixed(2);
+          } else {
+            inpCosto.value = '';
+          }
+          actualizarSubtotal();
+          renderSerialInputs();
+          mostrarError('');
+          if (entradasLote.length) renderQueue();
+        },
+        onClear: () => {
+          varianteSeleccionada = null;
+          inpCosto.value = 0;
+          actualizarSubtotal();
+          renderSerialInputs();
+          if (entradasLote.length) renderQueue();
+        }
+      });
+      if (variantePreseleccionada) {
+        liveSearch.setSelected(variantePreseleccionada);
+      }
+    };
+    montarBuscadorProducto();
+
+    // Creación rápida de producto o variante sin salir de la vista
+    const quickProdBox = $('#quick-prod-box');
+    const btnToggleQuickProd = $('#btn-toggle-quick-prod');
+    let qpMode = 'nuevo';
+
+    if (btnToggleQuickProd && quickProdBox) {
+      const paneNuevo = $('#qprod-pane-nuevo');
+      const paneVar = $('#qprod-pane-variante');
+      const selQTipo = $('#qpr-tipo');
+      const motoFields = $('#qpr-moto-fields');
+      const qprErr = $('#qpr-err');
+
+      const actualizarModoQP = (modo) => {
+        qpMode = modo;
+        quickProdBox.querySelectorAll('[data-qpmode]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.qpmode === modo);
+        });
+        paneNuevo.hidden = modo !== 'nuevo';
+        paneVar.hidden = modo !== 'variante';
+        qprErr.style.display = 'none';
+      };
+
+      quickProdBox.querySelectorAll('[data-qpmode]').forEach((b) => {
+        b.onclick = () => actualizarModoQP(b.dataset.qpmode);
+      });
+
+      selQTipo.onchange = () => {
+        motoFields.hidden = selQTipo.value !== 'true';
+      };
+
+      btnToggleQuickProd.onclick = () => {
+        const vaAbrir = quickProdBox.hidden;
+        if (vaAbrir && varianteSeleccionada) {
+          if (qvarProdSearch && varianteSeleccionada.fk_producto) {
+            qvarProdSearch.selectByCode(varianteSeleccionada.fk_producto, { silent: true });
+          }
+          liveSearch?.clear();
+        }
+        quickProdBox.hidden = !vaAbrir;
+        qprErr.style.display = 'none';
+        if (vaAbrir) {
+          if (qpMode === 'nuevo') $('#qpr-codigo')?.focus();
+          else $('#qvar-cil')?.focus();
+        }
+      };
+
+      $('#btn-cancel-quick-prod').onclick = () => {
+        quickProdBox.hidden = true;
+        qprErr.style.display = 'none';
+      };
+
+      $('#btn-save-quick-prod').onclick = async () => {
+        qprErr.style.display = 'none';
+        const btnSave = $('#btn-save-quick-prod');
+        btnSave.disabled = true;
+
+        try {
+          let idVarianteNueva = null;
+
+          if (qpMode === 'nuevo') {
+            const fk_proveedor = provSearch.getValue() || proveedores[0]?.id_proveedor;
+            if (!fk_proveedor) {
+              throw new Error('Primero selecciona o registra un proveedor arriba.');
+            }
+            const codigo = ($('#qpr-codigo').value || '').trim().toUpperCase();
+            const nombre = ($('#qpr-nombre').value || '').trim();
+            const fk_categoria = Number($('#qpr-cat').value);
+            const requiere_serial = selQTipo.value === 'true';
+            const precio_compra_base = Number($('#qpr-pcompra').value || 0);
+            const precio_venta_base = Number($('#qpr-pventa').value || 0);
+            const stock_minimo = Number($('#qpr-smin').value || 0);
+
+            if (!codigo || !nombre) {
+              throw new Error('Código y nombre del producto son obligatorios.');
+            }
+            if (!fk_categoria) {
+              throw new Error('Selecciona una categoría válida.');
+            }
+
+            const resProd = await ErpApi.post('/productos', {
+              codigo,
+              nombre,
+              descripcion: null,
+              fk_categoria,
+              fk_proveedor,
+              requiere_serial,
+              es_servicio: false,
+              precio_compra_base,
+              precio_venta_base
+            });
+
+            if (resProd?.data) {
+              productosFisicos.push(resProd.data);
+              qvarProdSearch?.setItems(productosFisicos);
+            }
+
+            if (requiere_serial) {
+              const resVar = await ErpApi.post('/variantes', {
+                fk_producto: codigo,
+                cilindrada: ($('#qpr-cil').value || '').trim() || null,
+                color: ($('#qpr-color').value || '').trim() || null,
+                anio_modelo: $('#qpr-anio').value ? Number($('#qpr-anio').value) : null,
+                codigo_barras: null,
+                stock_minimo
+              });
+              idVarianteNueva = Number(resVar.data?.id_variante);
+            }
+
+            $('#qpr-codigo').value = '';
+            $('#qpr-nombre').value = '';
+            $('#qpr-pcompra').value = '0';
+            $('#qpr-pventa').value = '0';
+            $('#qpr-cil').value = '';
+            $('#qpr-color').value = '';
+            $('#qpr-anio').value = '';
+          } else {
+            const fk_producto = qvarProdSearch?.getValue() || '';
+            if (!fk_producto) {
+              throw new Error('Busca y selecciona un producto existente.');
+            }
+            const resVar = await ErpApi.post('/variantes', {
+              fk_producto,
+              cilindrada: ($('#qvar-cil').value || '').trim() || null,
+              color: ($('#qvar-color').value || '').trim() || null,
+              anio_modelo: $('#qvar-anio').value ? Number($('#qvar-anio').value) : null,
+              codigo_barras: ($('#qvar-barras').value || '').trim() || null,
+              stock_minimo: Number($('#qvar-smin').value || 0)
+            });
+            idVarianteNueva = Number(resVar.data?.id_variante);
+            $('#qvar-cil').value = '';
+            $('#qvar-color').value = '';
+            $('#qvar-anio').value = '';
+            $('#qvar-barras').value = '';
+          }
+
+          // Recargar lista de variantes y seleccionar la recién creada automáticamente
+          const varReload = await ErpApi.get('/variantes?estado=A&excluir_servicios=true');
+          variantes = varReload.data || [];
+          const encontrada = idVarianteNueva
+            ? variantes.find((v) => Number(v.id_variante) === idVarianteNueva)
+            : variantes[variantes.length - 1];
+
+          montarBuscadorProducto(encontrada || null);
+          quickProdBox.hidden = true;
+          toast('Producto y variante creados y seleccionados.');
+        } catch (err) {
+          qprErr.textContent = err.message;
+          qprErr.style.display = 'block';
+        } finally {
+          btnSave.disabled = false;
+        }
+      };
+    }
 
     inpCantidad.addEventListener('input', () => {
       actualizarSubtotal();
@@ -1001,7 +1314,8 @@ globalThis.VistaEntradas = (function () {
           await ErpApi.post('/compras', payload);
         }
         liveSearch?.destroy();
-        closeModal();
+        provSearch?.destroy();
+        qvarProdSearch?.destroy();
         toast(
           todasLasEntradas.length > 1
             ? `Se registraron ${todasLasEntradas.length} entradas para el proveedor correctamente.`
@@ -1015,13 +1329,14 @@ globalThis.VistaEntradas = (function () {
       }
     };
 
-    // Limpiar listener de liveSearch al cerrar el modal
-    const modalEl = $('#modal');
-    const onClose = () => {
+    const volverALista = async () => {
       liveSearch?.destroy();
-      modalEl.removeEventListener('close', onClose);
+      provSearch?.destroy();
+      qvarProdSearch?.destroy();
+      await renderCurrentPage();
     };
-    modalEl.addEventListener('close', onClose);
+    $('#btn-volver-entradas').onclick = volverALista;
+    $('#btn-cancel-entrada').onclick = volverALista;
   }
 
   return {

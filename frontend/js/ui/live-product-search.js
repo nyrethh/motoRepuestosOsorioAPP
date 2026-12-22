@@ -24,7 +24,9 @@ globalThis.LiveProductSearch = (function () {
     emptyHint = 'Escribe y elige un producto de las sugerencias.',
     selectedHint = 'Producto seleccionado.',
     onSelect = () => {},
-    onClear = () => {}
+    onClear = () => {},
+    onCreateNew = null,
+    createLabel = 'Crear producto nuevo'
   } = {}) {
     let selected = null;
     let activeIndex = -1;
@@ -127,23 +129,44 @@ globalThis.LiveProductSearch = (function () {
       currentMatches = filterItems(input.value);
       activeIndex = currentMatches.length ? 0 : -1;
 
+      const rawQuery = input.value.trim();
+      const createBtnHtml =
+        onCreateNew && rawQuery
+          ? `<button type="button" class="live-search-item live-search-create" data-create-new="1">
+               <div class="live-search-item-main">
+                 <strong style="color:#1153ED">+ ${esc(createLabel)}: "${esc(rawQuery)}"</strong>
+                 <span>Crear producto y variante sin salir de esta pantalla</span>
+               </div>
+             </button>`
+          : '';
+
       if (!currentMatches.length) {
-        list.innerHTML = '<div class="live-search-empty">No se encontraron productos coincidentes.</div>';
+        list.innerHTML = createBtnHtml || '<div class="live-search-empty">No se encontraron productos coincidentes.</div>';
         list.hidden = false;
         input.setAttribute('aria-expanded', 'true');
+        const btnCr = list.querySelector('[data-create-new]');
+        if (btnCr) {
+          btnCr.onmousedown = (e) => {
+            e.preventDefault();
+            const qVal = input.value.trim();
+            hideList();
+            onCreateNew(qVal);
+          };
+        }
         return;
       }
 
-      list.innerHTML = currentMatches
-        .map((v, idx) => {
-          const desc = describirVariante(v);
-          const badge = v.es_servicio
-            ? '<span class="badge-ok">Servicio</span>'
-            : v.requiere_serial
-              ? '<span class="badge">Moto</span>'
-              : '<span class="badge warn">Accesorio</span>';
-          const stockTxt = v.es_servicio ? 'Sin inventario' : `Stock: ${num(v.stock_total)}`;
-          return `
+      list.innerHTML =
+        currentMatches
+          .map((v, idx) => {
+            const desc = describirVariante(v);
+            const badge = v.es_servicio
+              ? '<span class="badge-ok">Servicio</span>'
+              : v.requiere_serial
+                ? '<span class="badge">Moto</span>'
+                : '<span class="badge warn">Accesorio</span>';
+            const stockTxt = v.es_servicio ? 'Sin inventario' : `Stock: ${num(v.stock_total)}`;
+            return `
             <button
               type="button"
               role="option"
@@ -161,19 +184,29 @@ globalThis.LiveProductSearch = (function () {
               </div>
             </button>
           `;
-        })
-        .join('');
+          })
+          .join('') + createBtnHtml;
 
       list.hidden = false;
       input.setAttribute('aria-expanded', 'true');
 
-      list.querySelectorAll('.live-search-item').forEach((btn) => {
+      list.querySelectorAll('.live-search-item[data-idx]').forEach((btn) => {
         btn.onmousedown = (e) => {
           e.preventDefault();
           const item = currentMatches[Number(btn.dataset.idx)];
           if (item) selectItem(item);
         };
       });
+
+      const btnCr = list.querySelector('[data-create-new]');
+      if (btnCr) {
+        btnCr.onmousedown = (e) => {
+          e.preventDefault();
+          const qVal = input.value.trim();
+          hideList();
+          onCreateNew(qVal);
+        };
+      }
     }
 
     function updateHighlight() {
@@ -433,7 +466,7 @@ globalThis.LiveProviderSearch = (function () {
     }
 
     input.addEventListener('input', () => renderMatches());
-    input.addEventListener('focus', () => renderMatches());
+    input.addEventListener('click', () => renderMatches());
     input.addEventListener('keydown', (e) => {
       if (list.hidden && e.key === 'ArrowDown') {
         e.preventDefault();
@@ -485,6 +518,227 @@ globalThis.LiveProviderSearch = (function () {
         isDisabled = Boolean(flag);
         renderSelected();
       },
+      clear,
+      focus: () => input.focus(),
+      destroy: () => document.removeEventListener('mousedown', onOutsideClick)
+    };
+  }
+
+  return { mount };
+})();
+
+/* Buscador en vivo reutilizable para Productos base del catálogo (por código o nombre) */
+globalThis.LiveCatalogSearch = (function () {
+  function normalizar(texto) {
+    return String(texto || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function mount(container, {
+    items = [],
+    selectedCode = null,
+    label = '',
+    placeholder = 'Buscar producto existente por nombre o código…',
+    onSelect = () => {},
+    onClear = () => {}
+  } = {}) {
+    let lista = Array.isArray(items) ? [...items] : [];
+    let selected = null;
+    let activeIndex = -1;
+    let currentMatches = [];
+    const uid = 'lcs-' + Math.random().toString(36).slice(2, 8);
+
+    container.innerHTML = `
+      <div class="live-search" id="${uid}">
+        ${label ? `<label class="live-search-label" for="${uid}-input">${esc(label)}</label>` : ''}
+        <div class="live-search-control" id="${uid}-ctrl">
+          <input
+            type="search"
+            id="${uid}-input"
+            class="live-search-input"
+            placeholder="${esc(placeholder)}"
+            autocomplete="off"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="${uid}-list"
+          >
+          <div id="${uid}-list" class="live-search-results" role="listbox" hidden></div>
+        </div>
+        <div id="${uid}-chip" class="selected-product-chip" hidden></div>
+      </div>
+    `;
+
+    const root = container.querySelector(`#${uid}`);
+    const ctrl = root.querySelector(`#${uid}-ctrl`);
+    const input = root.querySelector(`#${uid}-input`);
+    const list = root.querySelector(`#${uid}-list`);
+    const chip = root.querySelector(`#${uid}-chip`);
+
+    function hideList() {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      activeIndex = -1;
+    }
+
+    function renderSelected() {
+      if (!selected) {
+        chip.hidden = true;
+        chip.innerHTML = '';
+        ctrl.hidden = false;
+        return;
+      }
+      ctrl.hidden = true;
+      chip.innerHTML = `
+        <div class="selected-product-info">
+          <strong>${esc(selected.nombre)}</strong>
+          <small><span class="codigo">${esc(selected.codigo)}</span>${selected.categoria_nombre ? ' · ' + esc(selected.categoria_nombre) : ''}</small>
+        </div>
+        <button type="button" class="selected-product-remove" aria-label="Cambiar producto">
+          Cambiar <span aria-hidden="true">×</span>
+        </button>
+      `;
+      chip.hidden = false;
+      chip.querySelector('.selected-product-remove').onclick = () => clear({ focus: true });
+    }
+
+    function selectItem(item, { silent = false } = {}) {
+      selected = item || null;
+      input.value = '';
+      hideList();
+      renderSelected();
+      if (!silent && selected) onSelect(selected);
+    }
+
+    function selectByCode(code, opts = {}) {
+      const found = lista.find((p) => String(p.codigo) === String(code)) || null;
+      selectItem(found, opts);
+    }
+
+    function clear({ focus = false, silent = false } = {}) {
+      selected = null;
+      input.value = '';
+      hideList();
+      renderSelected();
+      if (!silent) onClear();
+      if (focus) input.focus();
+    }
+
+    function filterItems(query) {
+      const q = normalizar(query);
+      if (!q) return lista.slice(0, 12);
+      const terms = q.split(/\s+/).filter(Boolean);
+      return lista
+        .filter((p) => {
+          const hay = normalizar(`${p.nombre || ''} ${p.codigo || ''} ${p.categoria_nombre || ''}`);
+          return terms.every((t) => hay.includes(t));
+        })
+        .slice(0, 15);
+    }
+
+    function renderMatches() {
+      currentMatches = filterItems(input.value);
+      activeIndex = currentMatches.length ? 0 : -1;
+
+      if (!currentMatches.length) {
+        list.innerHTML = '<div class="live-search-empty">No se encontraron productos coincidentes.</div>';
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        return;
+      }
+
+      list.innerHTML = currentMatches
+        .map(
+          (p, idx) => `
+          <button
+            type="button"
+            role="option"
+            class="live-search-item"
+            data-idx="${idx}"
+            aria-selected="${idx === activeIndex ? 'true' : 'false'}"
+          >
+            <div class="live-search-item-main">
+              <strong>${esc(p.nombre)}</strong>
+              <span>${esc(p.codigo)}${p.categoria_nombre ? ' · ' + esc(p.categoria_nombre) : ''}</span>
+            </div>
+            <div class="live-search-item-meta">
+              <span class="${p.requiere_serial ? 'badge' : 'badge warn'}">${p.requiere_serial ? 'Moto' : 'Accesorio'}</span>
+            </div>
+          </button>`
+        )
+        .join('');
+
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+
+      list.querySelectorAll('.live-search-item').forEach((btn) => {
+        btn.onmousedown = (e) => {
+          e.preventDefault();
+          const item = currentMatches[Number(btn.dataset.idx)];
+          if (item) selectItem(item);
+        };
+      });
+    }
+
+    function updateHighlight() {
+      list.querySelectorAll('.live-search-item').forEach((btn, idx) => {
+        const isSel = idx === activeIndex;
+        btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        if (isSel) btn.scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    input.addEventListener('input', () => renderMatches());
+    input.addEventListener('click', () => renderMatches());
+    input.addEventListener('keydown', (e) => {
+      if (list.hidden && e.key === 'ArrowDown') {
+        e.preventDefault();
+        renderMatches();
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIndex = (activeIndex + 1) % currentMatches.length;
+          updateHighlight();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+          updateHighlight();
+        }
+      } else if (e.key === 'Enter') {
+        if (!list.hidden && activeIndex >= 0 && currentMatches[activeIndex]) {
+          e.preventDefault();
+          selectItem(currentMatches[activeIndex]);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        hideList();
+      }
+    });
+
+    const onOutsideClick = (e) => {
+      if (!root.contains(e.target)) hideList();
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+
+    if (selectedCode) {
+      selectByCode(selectedCode, { silent: true });
+    } else {
+      renderSelected();
+    }
+
+    return {
+      getSelected: () => selected,
+      getValue: () => (selected ? String(selected.codigo) : ''),
+      setItems: (newItems) => {
+        lista = Array.isArray(newItems) ? [...newItems] : [];
+      },
+      selectByCode,
       clear,
       focus: () => input.focus(),
       destroy: () => document.removeEventListener('mousedown', onOutsideClick)

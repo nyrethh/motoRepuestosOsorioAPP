@@ -7,18 +7,41 @@ globalThis.VistaCxC = (function () {
     main.innerHTML = html;
 
     const puedeCobrar = tienePermiso('cxc.cobrar');
-    const res = await ErpApi.get('/cxc?estado=pendiente');
+    const [res, tasasRes] = await Promise.all([
+      ErpApi.get('/cxc?estado=pendiente'),
+      ErpApi.get('/cxc/ultima-tasa', { silent403: true }).catch(() => ({ data: {} }))
+    ]);
     let filas = res.data || [];
+    let tasaCopRef = Number(ErpMoneda.tasaSugerida('COP', tasasRes.data) || 0);
+    const inpTasaCop = $('#cxc-tasa-cop', main);
+    if (inpTasaCop) {
+      inpTasaCop.value = tasaCopRef > 0 ? formatearNumeroInput(tasaCopRef) : '';
+      vincularInputNumerico(inpTasaCop);
+    }
+
+    const subCop = (montoUsd) => {
+      if (!(tasaCopRef > 0) || !(Number(montoUsd) > 0)) return '';
+      return `<small>≈ ${money(ErpMoneda.desdeBase(montoUsd, 'COP', tasaCopRef), 'COP')}</small>`;
+    };
 
     const pintar = (lista, totalFiltrado = lista) => {
       const sumSaldo = totalFiltrado.reduce((a, f) => a + Number(f.saldo_base || 0), 0);
       const sumAbonado = totalFiltrado.reduce((a, f) => a + Number(f.abonado_base || 0), 0);
       const sumTotal = totalFiltrado.reduce((a, f) => a + Number(f.total_base || 0), 0);
 
+      const equivSaldoTxt =
+        tasaCopRef > 0 && sumSaldo > 0
+          ? ` · ≈ ${money(ErpMoneda.desdeBase(sumSaldo, 'COP', tasaCopRef), 'COP')}`
+          : '';
+      const equivAbonadoTxt =
+        tasaCopRef > 0 && sumAbonado > 0
+          ? ` · ≈ ${money(ErpMoneda.desdeBase(sumAbonado, 'COP', tasaCopRef), 'COP')}`
+          : '';
+
       $('#cxc-kpi-saldo', main).textContent = money(sumSaldo);
-      $('#cxc-kpi-count', main).textContent = `${num(totalFiltrado.length)} factura(s) en vista`;
+      $('#cxc-kpi-count', main).textContent = `${num(totalFiltrado.length)} factura(s) en vista${equivSaldoTxt}`;
       $('#cxc-kpi-abonado', main).textContent = money(sumAbonado);
-      $('#cxc-kpi-total', main).textContent = `Sobre ${money(sumTotal)} facturados`;
+      $('#cxc-kpi-total', main).textContent = `Sobre ${money(sumTotal)} facturados${equivAbonadoTxt}`;
 
       const vencidas = totalFiltrado.filter((f) => f.estado_fact === 'pendiente' && Number(f.antiguedad_dias || 0) >= 30);
       if (vencidas.length) {
@@ -45,9 +68,9 @@ globalThis.VistaCxC = (function () {
             <td data-label="Cliente">${esc(f.cliente_nombre || 'General')}</td>
             <td data-label="Emisión">${date(f.fecha_emision)}</td>
             <td data-label="Antig.">${num(f.antiguedad_dias)} d</td>
-            <td data-label="Total">${money(f.total_base)}</td>
+            <td data-label="Total">${money(f.total_base)}${subCop(f.total_base)}</td>
             <td data-label="Abonado">${money(f.abonado_base)}</td>
-            <td data-label="Saldo"><strong>${money(f.saldo_base)}</strong></td>
+            <td data-label="Saldo"><strong>${money(f.saldo_base)}</strong>${subCop(f.saldo_base)}</td>
             <td data-label="Estado"><span class="${f.estado_fact === 'pagada' ? 'badge-ok' : f.estado_fact === 'pendiente' ? 'badge-warn' : 'badge-err'}">${esc(f.estado_fact)}</span></td>
             <td data-label="Acciones" class="row-actions">
               ${puedeCobrar && f.estado_fact === 'pendiente' ? `<button type="button" class="button small" data-cobrar="${f.id_factura}" data-num="${esc(f.numero_factura)}" data-saldo="${f.saldo_base}">Cobrar</button>` : ''}
@@ -68,7 +91,7 @@ globalThis.VistaCxC = (function () {
       });
 
       tb.querySelectorAll('[data-ec-cli]').forEach((b) => {
-        b.onclick = () => abrirEstadoCuentaCliente(b.dataset.ecCli);
+        b.onclick = () => abrirEstadoCuentaCliente(b.dataset.ecCli, tasaCopRef);
       });
     };
 
@@ -94,6 +117,13 @@ globalThis.VistaCxC = (function () {
       debounceTimer = setTimeout(cargarFiltrado, 220);
     });
     $('#cxc-estado', main).addEventListener('change', cargarFiltrado);
+    if (inpTasaCop) {
+      inpTasaCop.addEventListener('input', () => {
+        const val = parseNumero(inpTasaCop.value);
+        tasaCopRef = Number.isFinite(val) && val > 0 ? val : 0;
+        pagCxc.setLista(filas);
+      });
+    }
 
     $('#cxc-csv', main).onclick = () => {
       exportCSV(
@@ -113,18 +143,22 @@ globalThis.VistaCxC = (function () {
     };
   }
 
-  async function abrirEstadoCuentaCliente(idCliente) {
+  async function abrirEstadoCuentaCliente(idCliente, tasaCopRef = 0) {
     const r = await ErpApi.get(`/cxc/clientes/${idCliente}`);
     const d = r.data;
+    const subCop = (montoUsd) => {
+      if (!(tasaCopRef > 0) || !(Number(montoUsd) > 0)) return '';
+      return `<small style="display:block;color:var(--muted);font-weight:500">≈ ${money(ErpMoneda.desdeBase(montoUsd, 'COP', tasaCopRef), 'COP')}</small>`;
+    };
     openModal(
       `
       <h2>Estado de cuenta</h2>
       <p><strong>${esc(d.cliente.nombre + ' ' + d.cliente.apellidos)}</strong> · ${esc(d.cliente.numero_documento || '')}</p>
 
       <div class="detail-meta" style="margin-top:0;margin-bottom:16px">
-        <div><small>Total facturado</small><strong>${money(d.resumen.total_facturado)}</strong></div>
-        <div><small>Total abonado</small><strong>${money(d.resumen.total_abonado)}</strong></div>
-        <div><small>Saldo pendiente</small><strong style="color:var(--green)">${money(d.resumen.saldo_total)}</strong></div>
+        <div><small>Total facturado</small><strong>${money(d.resumen.total_facturado)}</strong>${subCop(d.resumen.total_facturado)}</div>
+        <div><small>Total abonado</small><strong>${money(d.resumen.total_abonado)}</strong>${subCop(d.resumen.total_abonado)}</div>
+        <div><small>Saldo pendiente</small><strong style="color:var(--green)">${money(d.resumen.saldo_total)}</strong>${subCop(d.resumen.saldo_total)}</div>
       </div>
 
       <h3 style="font-size:14px;margin:0 0 8px">Pagos realizados</h3>

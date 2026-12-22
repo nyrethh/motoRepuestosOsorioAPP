@@ -20,14 +20,27 @@ globalThis.VistaVentas = (function () {
     const pagState = { page: 1, limit: 25 };
     const pagWrap = $('#ventas-pag', main);
 
-    const [ventasRes, ubicRes] = await Promise.all([
+    const [ventasRes, ubicRes, tasasRes] = await Promise.all([
       ErpApi.get(`/ventas?page=1&limit=${pagState.limit}`),
-      ErpApi.get('/ubicaciones')
+      ErpApi.get('/ubicaciones'),
+      ErpApi.get('/cxc/ultima-tasa', { silent403: true }).catch(() => ({ data: {} }))
     ]);
 
     const ubicaciones = ubicRes.data || [];
     const ubicFijaFiltro = S?.user?.fk_ubicacion || null;
     let ventasActuales = ventasRes.data || [];
+    let tasaCopRef = Number(ErpMoneda.tasaSugerida('COP', tasasRes.data) || 0);
+
+    const inpTasaCop = $('#filtro-ventas-tasa-cop', main);
+    if (inpTasaCop) {
+      inpTasaCop.value = tasaCopRef > 0 ? formatearNumeroInput(tasaCopRef) : '';
+      vincularInputNumerico(inpTasaCop);
+    }
+
+    const subCop = (montoUsd) => {
+      if (!(tasaCopRef > 0) || !(Number(montoUsd) > 0)) return '';
+      return `<small>≈ ${money(ErpMoneda.desdeBase(montoUsd, 'COP', tasaCopRef), 'COP')}</small>`;
+    };
 
     const selUbi = $('#filtro-ventas-ubi', main);
     if (selUbi) {
@@ -62,8 +75,8 @@ globalThis.VistaVentas = (function () {
             <td data-label="Pago">
               <span class="${v.tipo_pago === 'credito' ? 'badge warn' : 'badge'}">${v.tipo_pago === 'credito' ? 'Crédito' : 'Contado'}</span>
             </td>
-            <td data-label="Total"><strong>${money(v.total_base, v.moneda_base)}</strong></td>
-            <td data-label="Saldo">${Number(v.saldo_base) > 0 ? `<span class="badge-warn">${money(v.saldo_base, v.moneda_base)}</span>` : money(v.saldo_base, v.moneda_base)}</td>
+            <td data-label="Total"><strong>${money(v.total_base, v.moneda_base)}</strong>${subCop(v.total_base)}</td>
+            <td data-label="Saldo">${Number(v.saldo_base) > 0 ? `<span class="badge-warn">${money(v.saldo_base, v.moneda_base)}</span>${subCop(v.saldo_base)}` : money(v.saldo_base, v.moneda_base)}</td>
             <td data-label="Estado"><span class="${v.estado_venta === 'completada' ? 'badge-ok' : 'badge-err'}">${esc(v.estado_venta)}</span></td>
             <td data-label="Acciones" class="row-actions">
               <div class="icon-action-group">
@@ -76,7 +89,7 @@ globalThis.VistaVentas = (function () {
           .join('') || '<tr><td colspan="9" class="empty">No hay ventas registradas.</td></tr>';
 
       tb.querySelectorAll('[data-ver-venta]').forEach((b) => {
-        b.onclick = () => abrirDetalleVenta(b.dataset.verVenta);
+        b.onclick = () => abrirDetalleVenta(b.dataset.verVenta, tasaCopRef);
       });
       tb.querySelectorAll('[data-anular-venta]').forEach((b) => {
         b.onclick = async () => {
@@ -140,6 +153,13 @@ globalThis.VistaVentas = (function () {
       pagState.page = 1;
       cargarFiltrado();
     });
+    if (inpTasaCop) {
+      inpTasaCop.addEventListener('input', () => {
+        const val = parseNumero(inpTasaCop.value);
+        tasaCopRef = Number.isFinite(val) && val > 0 ? val : 0;
+        pintar(ventasActuales);
+      });
+    }
 
     $('#btn-csv-ventas', main).onclick = () => {
       exportCSV(
@@ -202,7 +222,7 @@ globalThis.VistaVentas = (function () {
             </select>
           </label>
           <label id="vr-tasa-wrap" hidden>Unidades por 1 USD
-            <input type="number" step="0.01" min="0.01" id="vr-tasa" value="1.00" inputmode="decimal">
+            <input type="text" id="vr-tasa" value="1" inputmode="decimal" autocomplete="off">
           </label>
         </div>
 
@@ -213,7 +233,7 @@ globalThis.VistaVentas = (function () {
             </select>
           </label>
           <label><span id="vr-monto-lbl">Monto cobrado (USD)</span>
-            <input type="number" step="0.01" min="0.01" id="vr-monto" required inputmode="decimal">
+            <input type="text" id="vr-monto" required inputmode="decimal" autocomplete="off">
           </label>
         </div>
 
@@ -252,6 +272,9 @@ globalThis.VistaVentas = (function () {
     const inpConcepto = $('#vr-concepto');
     const errBox = $('#vr-err');
 
+    vincularInputNumerico(inpTasa);
+    vincularInputNumerico(inpMonto);
+
     const refrescar = () => {
       const m = selMon.value;
       const esUsd = m === 'USD';
@@ -263,8 +286,8 @@ globalThis.VistaVentas = (function () {
       refWrap.hidden = !esElectronico;
       inpRef.required = esElectronico;
 
-      const tasa = esUsd ? 1 : Number(inpTasa.value || 0);
-      const monto = Number(inpMonto.value || 0);
+      const tasa = esUsd ? 1 : parseNumero(inpTasa.value);
+      const monto = parseNumero(inpMonto.value);
       ErpAlert.mostrarAlertaTasa($('#vr-tasa-alert'), m, tasa, ErpMoneda.tasaSugerida(m, ultimasTasas));
 
       if (!esUsd && monto > 0 && tasa > 0) {
@@ -279,10 +302,10 @@ globalThis.VistaVentas = (function () {
     selMon.onchange = () => {
       const m = selMon.value;
       if (m === 'USD') {
-        inpTasa.value = '1.00';
+        inpTasa.value = '1';
       } else {
         const sug = ErpMoneda.tasaSugerida(m, ultimasTasas);
-        inpTasa.value = sug ? Number(sug).toFixed(2) : '';
+        inpTasa.value = sug ? formatearNumeroInput(sug) : '';
       }
       refrescar();
     };
@@ -296,8 +319,8 @@ globalThis.VistaVentas = (function () {
       e.preventDefault();
       errBox.style.display = 'none';
       const m = selMon.value;
-      const tasa = m === 'USD' ? 1 : Number(inpTasa.value || 0);
-      const monto = Number(inpMonto.value || 0);
+      const tasa = m === 'USD' ? 1 : parseNumero(inpTasa.value);
+      const monto = parseNumero(inpMonto.value);
 
       if (!Number.isFinite(monto) || monto <= 0) {
         errBox.textContent = 'Ingresa un monto válido mayor a 0.';
@@ -334,9 +357,13 @@ globalThis.VistaVentas = (function () {
     };
   }
 
-  async function abrirDetalleVenta(idVenta) {
+  async function abrirDetalleVenta(idVenta, tasaCopRef = 0) {
     const res = await ErpApi.get(`/ventas/${idVenta}`);
     const v = res.data;
+    const equivCop = (usd) => {
+      if (!(tasaCopRef > 0) || !(Number(usd) > 0)) return '';
+      return ` <small style="color:var(--muted);font-weight:500">(≈ ${money(ErpMoneda.desdeBase(usd, 'COP', tasaCopRef), 'COP')})</small>`;
+    };
     openModal(
       `
       <h2>Venta ${esc(v.numero_venta)}</h2>
@@ -373,8 +400,8 @@ globalThis.VistaVentas = (function () {
         <div><span>Subtotal</span><strong>${money(v.subtotal, v.moneda_base)}</strong></div>
         <div><span>Descuento</span><span>− ${money(v.descuento, v.moneda_base)}</span></div>
         <div><span>Impuesto</span><span>+ ${money(v.impuesto, v.moneda_base)}</span></div>
-        <div class="detail-balance"><strong>Total</strong><strong>${money(v.total_base, v.moneda_base)}</strong></div>
-        <div><span>Saldo pendiente</span><strong>${money(v.saldo_base, v.moneda_base)}</strong></div>
+        <div class="detail-balance"><strong>Total</strong><strong>${money(v.total_base, v.moneda_base)}${equivCop(v.total_base)}</strong></div>
+        <div><span>Saldo pendiente</span><strong>${money(v.saldo_base, v.moneda_base)}${equivCop(v.saldo_base)}</strong></div>
       </div>
 
       ${
@@ -644,7 +671,7 @@ globalThis.VistaVentas = (function () {
                 </select>
               </label>
               <label id="vp-tasa-wrap" hidden>Unidades por 1 USD
-                <input type="number" step="0.01" min="0.01" id="vp-tasa" value="1.00" inputmode="decimal">
+                <input type="text" id="vp-tasa" value="1" inputmode="decimal" autocomplete="off">
               </label>
             </div>
             <div class="form-grid" style="gap:10px;margin-top:10px">
@@ -654,7 +681,7 @@ globalThis.VistaVentas = (function () {
                 </select>
               </label>
               <label><span id="vp-monto-lbl">Monto entregado (USD)</span>
-                <input type="number" step="0.01" min="0.01" id="vp-monto" value="0.00" inputmode="decimal">
+                <input type="text" id="vp-monto" value="0" inputmode="decimal" autocomplete="off">
               </label>
             </div>
             <div class="conversion-box" id="vp-cambio-box" style="margin-top:10px" hidden></div>
@@ -666,7 +693,7 @@ globalThis.VistaVentas = (function () {
             </div>
           </div>
 
-          <!-- Crédito + Abono inicial opcional -->
+          <!-- Crédito + Moneda de deuda + Abono inicial opcional -->
           <div id="v-credito-box" class="pos-pago-box" hidden>
             <div class="field-header-row" style="margin-bottom:8px">
               <div class="pos-pago-title" style="margin:0">Venta a crédito (CxC)</div>
@@ -675,27 +702,31 @@ globalThis.VistaVentas = (function () {
                 <span>Registrar abono inicial</span>
               </label>
             </div>
-            <p class="caption" id="v-cred-note" style="margin:0">El total quedará cargado como saldo pendiente del cliente en Cuentas por cobrar.</p>
+
+            <div class="form-grid" style="gap:10px;margin-top:8px">
+              <label>Moneda de la deuda / pago
+                <select id="vc-moneda">
+                  ${ErpMoneda.opcionesMonedaHtml('USD')}
+                </select>
+              </label>
+              <label id="vc-tasa-wrap" hidden>Unidades por 1 USD
+                <input type="text" id="vc-tasa" value="1" inputmode="decimal" autocomplete="off">
+              </label>
+            </div>
+
+            <div class="conversion-box" id="vc-deuda-box" style="margin-top:10px"></div>
+            <div id="vc-tasa-alert" style="margin-top:10px" hidden></div>
+            <p class="caption" id="v-cred-note" style="margin:8px 0 0">El total quedará cargado como saldo pendiente del cliente en Cuentas por cobrar.</p>
 
             <div id="v-cred-abono-fields" style="margin-top:12px" hidden>
               <div class="form-grid" style="gap:10px">
-                <label>Moneda del abono
-                  <select id="vc-moneda">
-                    ${ErpMoneda.opcionesMonedaHtml('USD')}
-                  </select>
-                </label>
-                <label id="vc-tasa-wrap" hidden>Unidades por 1 USD
-                  <input type="number" step="0.01" min="0.01" id="vc-tasa" value="1.00" inputmode="decimal">
-                </label>
-              </div>
-              <div class="form-grid" style="gap:10px;margin-top:10px">
                 <label>Método de pago
                   <select id="vc-metodo">
                     ${ErpMoneda.opcionesMetodoHtml('efectivo')}
                   </select>
                 </label>
                 <label><span id="vc-monto-lbl">Monto del abono (USD)</span>
-                  <input type="number" step="0.01" min="0.01" id="vc-monto" inputmode="decimal">
+                  <input type="text" id="vc-monto" inputmode="decimal" autocomplete="off">
                 </label>
               </div>
               <div style="margin-top:10px">
@@ -704,7 +735,6 @@ globalThis.VistaVentas = (function () {
                 </label>
               </div>
               <div class="conversion-box" id="vc-saldo-box" style="margin-top:10px"></div>
-            <div id="vc-tasa-alert" style="margin-top:10px" hidden></div>
             </div>
           </div>
         </div>
@@ -763,6 +793,11 @@ globalThis.VistaVentas = (function () {
     const btnNext = $('#btn-pos-next');
     const btnConfirm = $('#btn-confirmar-venta');
     const stepSubtitle = $('#pos-step-subtitle');
+
+    vincularInputNumerico(inpTasa);
+    vincularInputNumerico(inpMonto);
+    vincularInputNumerico(inpCredTasa);
+    vincularInputNumerico(inpCredMonto);
 
     const SUBTITLES = {
       1: 'Paso 1 de 3 · Selecciona la sede, tipo de pago y cliente.',
@@ -830,9 +865,11 @@ globalThis.VistaVentas = (function () {
       tasaWrap.hidden = esUsd;
       lblMonto.textContent = `Monto entregado (${monedaCobro})`;
 
-      const tasaCobro = esUsd ? 1 : Number(inpTasa.value || 0);
+      const tasaCobro = esUsd ? 1 : parseNumero(inpTasa.value);
       const tasaValida = Number.isFinite(tasaCobro) && tasaCobro > 0;
-      ErpAlert.mostrarAlertaTasa($('#vp-tasa-alert'), monedaCobro, tasaCobro, ErpMoneda.tasaSugerida(monedaCobro, ultimasTasas));
+      if (!esCredito) {
+        ErpAlert.mostrarAlertaTasa($('#vp-tasa-alert'), monedaCobro, tasaCobro, ErpMoneda.tasaSugerida(monedaCobro, ultimasTasas));
+      }
       const convertido = tasaValida ? ErpMoneda.desdeBase(total, monedaCobro, tasaCobro) : 0;
 
       if (!esCredito && !esUsd && total > 0) {
@@ -840,17 +877,17 @@ globalThis.VistaVentas = (function () {
           ? `Total en ${monedaCobro}: ${money(convertido, monedaCobro)}`
           : `Ingresa la tasa (unidades de ${monedaCobro} por 1 USD)`;
         lblTotalAlt.hidden = false;
-      } else {
+      } else if (!esCredito) {
         lblTotalAlt.hidden = true;
       }
 
       if (!montoManual && tasaValida) {
-        inpMonto.value = convertido.toFixed(2);
+        inpMonto.value = formatearNumeroInput(convertido, { siempreDecimales: true });
       }
 
       // Cálculo de Cambio / Falta en efectivo (como ERPtienda)
       if (!esCredito && tasaValida && total > 0) {
-        const entregado = Number(inpMonto.value || 0);
+        const entregado = parseNumero(inpMonto.value);
         const diff = Math.round((entregado - convertido) * 100) / 100;
         if (selMetodo.value === 'efectivo') {
           cambioBox.innerHTML =
@@ -866,27 +903,53 @@ globalThis.VistaVentas = (function () {
         cambioBox.hidden = true;
       }
 
-      // Abono inicial en crédito
+      // Moneda de la deuda y abono inicial opcional en crédito
       if (esCredito) {
+        const m = selCredMoneda.value;
+        const esUsdC = m === 'USD';
+        credTasaWrap.hidden = esUsdC;
+        lblCredMonto.textContent = `Monto del abono (${m})`;
+        const tasaC = esUsdC ? 1 : parseNumero(inpCredTasa.value);
+        const tasaOk = Number.isFinite(tasaC) && tasaC > 0;
+        ErpAlert.mostrarAlertaTasa($('#vc-tasa-alert'), m, tasaC, ErpMoneda.tasaSugerida(m, ultimasTasas));
+
+        const totalConvC = tasaOk ? ErpMoneda.desdeBase(total, m, tasaC) : 0;
+        if (!esUsdC && total > 0) {
+          lblTotalAlt.textContent = tasaOk
+            ? `Total deuda en ${m}: ${money(totalConvC, m)}`
+            : `Ingresa la tasa (unidades de ${m} por 1 USD)`;
+          lblTotalAlt.hidden = false;
+        } else {
+          lblTotalAlt.hidden = true;
+        }
+
+        const deudaBox = $('#vc-deuda-box');
+        if (deudaBox) {
+          if (esUsdC) {
+            deudaBox.innerHTML = `<span>Deuda registrada en CxC</span><strong>${money(total, 'USD')}</strong>`;
+          } else if (!tasaOk) {
+            deudaBox.innerHTML = `<span>Ingresa unidades de ${esc(m)} por 1 USD para ver la deuda en ${esc(m)}</span><strong>—</strong>`;
+          } else {
+            deudaBox.innerHTML = `<span>Deuda en ${esc(m)}: <strong>${money(totalConvC, m)}</strong></span><span>Base: <strong>${money(total, 'USD')}</strong></span>`;
+          }
+        }
+
         const conAbono = !!chkCredAbono.checked;
         credAbonoFields.hidden = !conAbono;
         credNote.hidden = conAbono;
         if (conAbono) {
-          const m = selCredMoneda.value;
-          const esUsdC = m === 'USD';
-          credTasaWrap.hidden = esUsdC;
-          lblCredMonto.textContent = `Monto del abono (${m})`;
-          const tasaC = esUsdC ? 1 : Number(inpCredTasa.value || 0);
-          const tasaOk = Number.isFinite(tasaC) && tasaC > 0;
-          ErpAlert.mostrarAlertaTasa($('#vc-tasa-alert'), m, tasaC, ErpMoneda.tasaSugerida(m, ultimasTasas));
-          const montoC = Number(inpCredMonto.value || 0);
+          const montoC = parseNumero(inpCredMonto.value);
           if (!esUsdC && !tasaOk) {
             credSaldoBox.innerHTML = `<span>Ingresa unidades de ${esc(m)} por 1 USD</span><strong>—</strong>`;
           } else {
             const abonoUsd = ErpMoneda.aBase(montoC, m, tasaC);
             const restante = Math.max(0, Math.round((total - abonoUsd) * 100) / 100);
             const excede = abonoUsd > total + 0.01 ? ' <span class="badge-err">Supera el total</span>' : '';
-            credSaldoBox.innerHTML = `<span>Abono: <strong>${money(abonoUsd, 'USD')}</strong>${excede}</span><span>Saldo CxC: <strong>${money(restante, 'USD')}</strong></span>`;
+            const restanteConvTxt =
+              !esUsdC && tasaOk
+                ? ` (${money(ErpMoneda.desdeBase(restante, m, tasaC), m)})`
+                : '';
+            credSaldoBox.innerHTML = `<span>Abono: <strong>${money(abonoUsd, 'USD')}</strong>${excede}</span><span>Saldo CxC: <strong>${money(restante, 'USD')}</strong>${esc(restanteConvTxt)}</span>`;
           }
         }
       }
@@ -1611,7 +1674,7 @@ globalThis.VistaVentas = (function () {
     selMoneda.onchange = () => {
       const m = selMoneda.value;
       const sug = ErpMoneda.tasaSugerida(m, ultimasTasas);
-      inpTasa.value = sug ? sug.toFixed(2) : '';
+      inpTasa.value = sug ? formatearNumeroInput(sug) : '';
       montoManual = false;
       actualizarTotales();
       if (m !== 'USD' && !sug) inpTasa.focus();
@@ -1635,7 +1698,7 @@ globalThis.VistaVentas = (function () {
     selCredMoneda.onchange = () => {
       const m = selCredMoneda.value;
       const sug = ErpMoneda.tasaSugerida(m, ultimasTasas);
-      inpCredTasa.value = m === 'USD' ? '1.00' : sug ? sug.toFixed(2) : '';
+      inpCredTasa.value = m === 'USD' ? '1' : sug ? formatearNumeroInput(sug) : '';
       actualizarTotales();
       if (m !== 'USD' && !sug) inpCredTasa.focus();
     };
@@ -1679,12 +1742,12 @@ globalThis.VistaVentas = (function () {
 
       if (tipo_pago === 'contado') {
         const moneda = selMoneda.value;
-        const tasa = moneda === 'USD' ? 1 : Number(inpTasa.value || 0);
+        const tasa = moneda === 'USD' ? 1 : parseNumero(inpTasa.value);
         if (!Number.isFinite(tasa) || tasa <= 0) {
           return mostrarError(`Ingresa la tasa de cambio (unidades de ${moneda} por 1 USD).`);
         }
         const totalConvertido = ErpMoneda.desdeBase(total, moneda, tasa);
-        const entregado = Number(inpMonto.value || 0);
+        const entregado = parseNumero(inpMonto.value);
         if (selMetodo.value === 'efectivo' && entregado + 0.01 < totalConvertido) {
           return mostrarError(`El monto entregado no cubre el total de ${money(totalConvertido, moneda)}.`);
         }
@@ -1697,8 +1760,8 @@ globalThis.VistaVentas = (function () {
         };
       } else if (chkCredAbono.checked) {
         const moneda = selCredMoneda.value;
-        const tasa = moneda === 'USD' ? 1 : Number(inpCredTasa.value || 0);
-        const montoAbono = Number(inpCredMonto.value || 0);
+        const tasa = moneda === 'USD' ? 1 : parseNumero(inpCredTasa.value);
+        const montoAbono = parseNumero(inpCredMonto.value);
         if (!Number.isFinite(tasa) || tasa <= 0) {
           return mostrarError(`Ingresa la tasa de cambio (unidades de ${moneda} por 1 USD) para el abono inicial.`);
         }

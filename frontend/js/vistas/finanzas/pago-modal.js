@@ -5,12 +5,11 @@ globalThis.ModalPagoMulti = (function () {
       data: {}
     }));
     const ultimasTasas = tasasRes.data || {};
-    let montoManual = false;
 
     openModal(
       `
       <h2>${esc(titulo)}</h2>
-      <p>Saldo pendiente actual: <strong>${money(saldoBase, 'USD')}</strong></p>
+      <p id="pm-saldo-sub">Saldo pendiente actual: <strong>${money(saldoBase, 'USD')}</strong></p>
 
       <form id="form-pago-multi" class="modal-form">
         <div class="form-grid">
@@ -28,16 +27,20 @@ globalThis.ModalPagoMulti = (function () {
 
         <div class="form-grid">
           <label id="pm-tasa-wrap" hidden>Unidades por 1 USD
-            <input type="number" step="0.01" min="0.01" name="tasa_cambio" id="pm-tasa" value="1.00" inputmode="decimal">
+            <input type="text" name="tasa_cambio" id="pm-tasa" value="1" inputmode="decimal" autocomplete="off">
           </label>
-          <label><span id="pm-monto-lbl">Monto recibido (USD)</span>
-            <input type="number" step="0.01" min="0.01" name="monto_recibido" id="pm-monto" value="${Number(saldoBase).toFixed(2)}" inputmode="decimal" required>
-          </label>
+          <div>
+            <div class="field-header-row" style="margin-bottom:6px">
+              <label for="pm-monto" style="margin:0"><span id="pm-monto-lbl">Monto recibido (USD)</span></label>
+              <button type="button" class="inline-link" id="pm-btn-llenar-total" style="font-size:12px"></button>
+            </div>
+            <input type="text" name="monto_recibido" id="pm-monto" inputmode="decimal" autocomplete="off" required>
+          </div>
         </div>
 
         <div class="conversion-box" id="pm-equiv">
           <span>Equivalente en USD</span>
-          <strong>${money(saldoBase, 'USD')}</strong>
+          <strong>USD 0,00</strong>
         </div>
         <div id="pm-tasa-alert" hidden></div>
 
@@ -72,48 +75,64 @@ globalThis.ModalPagoMulti = (function () {
     const tasaWrap = $('#pm-tasa-wrap');
     const equivBox = $('#pm-equiv');
     const tasaAlertBox = $('#pm-tasa-alert');
+    const saldoSub = $('#pm-saldo-sub');
+    const btnLlenarTotal = $('#pm-btn-llenar-total');
+
+    vincularInputNumerico(inpTasa);
+    vincularInputNumerico(inpMonto);
 
     const actualizarEquiv = () => {
       const m = selMoneda.value;
       const esUsd = m === 'USD';
       tasaWrap.hidden = esUsd;
       lblMonto.textContent = `Monto recibido (${m})`;
-      const tasa = esUsd ? 1 : Number(inpTasa.value || 0);
+      const tasa = esUsd ? 1 : parseNumero(inpTasa.value);
       const tasaValida = Number.isFinite(tasa) && tasa > 0;
       const ultimaRef = ErpMoneda.tasaSugerida(m, ultimasTasas);
       ErpAlert.mostrarAlertaTasa(tasaAlertBox, m, tasa, ultimaRef);
 
       if (!esUsd && !tasaValida) {
+        saldoSub.innerHTML = `Saldo pendiente actual: <strong>${money(saldoBase, 'USD')}</strong>`;
+        btnLlenarTotal.hidden = true;
         equivBox.innerHTML = `<span>Ingresa unidades de ${esc(m)} por 1 USD</span><strong>—</strong>`;
         return;
       }
 
-      if (!montoManual && tasaValida) {
-        inpMonto.value = ErpMoneda.desdeBase(saldoBase, m, tasa).toFixed(2);
-      }
+      const saldoConv = ErpMoneda.desdeBase(saldoBase, m, tasa);
+      saldoSub.innerHTML = esUsd
+        ? `Saldo pendiente actual: <strong>${money(saldoBase, 'USD')}</strong>`
+        : `Saldo pendiente actual: <strong>${money(saldoBase, 'USD')}</strong> · <strong>${money(saldoConv, m)}</strong>`;
+      btnLlenarTotal.hidden = false;
+      btnLlenarTotal.textContent = `Pagar total (${money(saldoConv, m)})`;
 
-      const base = ErpMoneda.aBase(Number(inpMonto.value || 0), m, tasa);
+      const montoIngresado = parseNumero(inpMonto.value);
+      const base = ErpMoneda.aBase(montoIngresado, m, tasa);
       const alerta = base > saldoBase + 0.01 ? '<span class="badge-err">Supera el saldo</span>' : '';
       equivBox.innerHTML = `<span>Equivalente en USD ${alerta}</span><strong>${money(base, 'USD')}</strong>`;
+    };
+
+    btnLlenarTotal.onclick = () => {
+      const m = selMoneda.value;
+      const tasa = m === 'USD' ? 1 : parseNumero(inpTasa.value);
+      if (m !== 'USD' && (!Number.isFinite(tasa) || tasa <= 0)) return;
+      const totalConv = ErpMoneda.desdeBase(saldoBase, m, tasa);
+      inpMonto.value = formatearNumeroInput(totalConv, { siempreDecimales: true });
+      actualizarEquiv();
     };
 
     selMoneda.onchange = () => {
       const m = selMoneda.value;
       const sug = ErpMoneda.tasaSugerida(m, ultimasTasas);
-      inpTasa.value = m === 'USD' ? '1.00' : sug ? sug.toFixed(2) : '';
-      montoManual = false;
+      inpTasa.value = m === 'USD' ? '1' : sug ? formatearNumeroInput(sug) : '';
+      inpMonto.value = '';
       actualizarEquiv();
       if (m !== 'USD' && !sug) inpTasa.focus();
+      else inpMonto.focus();
     };
-    inpMonto.oninput = () => {
-      montoManual = true;
-      actualizarEquiv();
-    };
-    inpTasa.oninput = () => {
-      montoManual = false;
-      actualizarEquiv();
-    };
+    inpMonto.oninput = actualizarEquiv;
+    inpTasa.oninput = actualizarEquiv;
     actualizarEquiv();
+    setTimeout(() => inpMonto.focus(), 60);
 
     $('#form-pago-multi').onsubmit = async (e) => {
       e.preventDefault();
@@ -121,20 +140,32 @@ globalThis.ModalPagoMulti = (function () {
       errBox.style.display = 'none';
       const fd = new FormData(e.target);
       const moneda = fd.get('moneda');
-      const tasa = moneda === 'USD' ? 1 : Number(fd.get('tasa_cambio'));
+      const tasa = moneda === 'USD' ? 1 : parseNumero(inpTasa.value);
+      const montoRecibido = parseNumero(inpMonto.value);
       if (!Number.isFinite(tasa) || tasa <= 0) {
         errBox.textContent = `Ingresa la tasa de cambio (unidades de ${moneda} por 1 USD).`;
         errBox.style.display = 'block';
         return;
       }
-      const checkTasa = ErpAlert.evaluarTasaAtipica(moneda, tasa, ErpMoneda.tasaSugerida(moneda, ultimasTasas));
-      if (checkTasa.atipica && !confirm(`${checkTasa.titulo}\n\n${checkTasa.mensaje}\n\n¿Deseas continuar con esta tasa?`)) {
+      if (!Number.isFinite(montoRecibido) || montoRecibido <= 0) {
+        errBox.textContent = 'Ingresa un monto recibido mayor a 0.';
+        errBox.style.display = 'block';
         return;
+      }
+      const checkTasa = ErpAlert.evaluarTasaAtipica(moneda, tasa, ErpMoneda.tasaSugerida(moneda, ultimasTasas));
+      if (checkTasa.atipica) {
+        const okTasa = await ErpAlert.confirmar({
+          titulo: checkTasa.titulo,
+          mensaje: checkTasa.mensaje,
+          textoConfirmar: 'Sí, usar esta tasa',
+          peligro: false
+        });
+        if (!okTasa) return;
       }
       const body = {
         moneda,
         metodo_pago: fd.get('metodo_pago'),
-        monto_recibido: Number(fd.get('monto_recibido')),
+        monto_recibido: montoRecibido,
         tasa_cambio: tasa,
         referencia: String(fd.get('referencia') || '').trim() || null,
         titular_origen: String(fd.get('titular_origen') || '').trim() || null,
