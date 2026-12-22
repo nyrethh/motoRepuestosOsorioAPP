@@ -682,6 +682,20 @@ globalThis.VistaCaja = (function () {
     const arqBox = $('#cierre-arqueo-box', main);
     if (arqBox && !puedeOperar) arqBox.hidden = true;
 
+    const btnArqOtras = $('#btn-arq-otras', main);
+    const wrapArqOtras = $('#arq-otras-monedas', main);
+    if (btnArqOtras && wrapArqOtras) {
+      btnArqOtras.onclick = () => {
+        const vaAbrir = wrapArqOtras.hidden;
+        wrapArqOtras.hidden = !vaAbrir;
+        btnArqOtras.textContent = vaAbrir ? '− Ocultar VES y USDT' : '+ Mostrar VES y USDT';
+      };
+    }
+
+    ['#arq-usd', '#arq-cop', '#arq-ves', '#arq-usdt'].forEach((sel) => {
+      vincularInputNumerico($(sel, main));
+    });
+
     const activarTabCaja = async (tab) => {
       state.tab = tab;
       tabsBtns.forEach((b) => b.classList.toggle('active', b.dataset.cajaTab === tab));
@@ -699,6 +713,8 @@ globalThis.VistaCaja = (function () {
     function actualizarPreviewDiferencias() {
       const d = state.cierreData;
       const box = $('#arq-diff-preview', main);
+      const obsReqBadge = $('#arq-obs-req', main);
+      const inpObs = $('#arq-obs', main);
       if (!d || !box) return;
       const esp = d.esperado_por_moneda || {};
       const mons = [
@@ -707,22 +723,33 @@ globalThis.VistaCaja = (function () {
         ['VES', '#arq-ves'],
         ['USDT', '#arq-usdt']
       ];
+      let hayDiferencia = false;
       const pills = mons
         .map(([m, sel]) => {
           const inp = $(sel, main);
           const esperado = Number(esp[m] || 0);
-          const contado = inp && inp.value !== '' ? Number(inp.value) : esperado;
-          if (esperado === 0 && contado === 0) return '';
+          const texto = (inp?.value || '').trim();
+          if (texto === '') {
+            if (esperado > 0) {
+              return `<span class="badge" style="margin-right:6px">${m}: Pendiente de contar</span>`;
+            }
+            return '';
+          }
+          const contado = parseNumero(texto);
           const diff = Math.round((contado - esperado) * 100) / 100;
           if (Math.abs(diff) <= 0.01) {
             return `<span class="badge-ok" style="margin-right:6px">${m}: Cuadrada</span>`;
           }
+          hayDiferencia = true;
           const cls = diff < 0 ? 'badge-err' : 'badge-warn';
           const lbl = diff < 0 ? 'Faltante' : 'Sobrante';
           return `<span class="${cls}" style="margin-right:6px">${m}: ${lbl} ${money(Math.abs(diff), m)}</span>`;
         })
         .filter(Boolean);
-      box.innerHTML = pills.length ? pills.join('') : '<span class="caption">Sin diferencias pendientes.</span>';
+
+      if (obsReqBadge) obsReqBadge.hidden = !hayDiferencia;
+      if (inpObs) inpObs.required = hayDiferencia;
+      box.innerHTML = pills.length ? pills.join('') : '<span class="caption">Ingresa el efectivo contado para calcular diferencias.</span>';
     }
 
     function renderCierreDia() {
@@ -768,47 +795,150 @@ globalThis.VistaCaja = (function () {
       }
 
       const detWrap = $('#cierre-ingresos-detalle', main);
-      const detalle = d.ingresos_detalle || [];
-      if (!detalle.length) {
+      const efectivoDia = d.efectivo_dia_detalle || (d.ingresos_detalle || []).filter((r) => r.metodo_pago === 'efectivo');
+      const elecDia = d.electronicos_dia_detalle || (d.ingresos_detalle || []).filter((r) => r.metodo_pago !== 'efectivo');
+
+      if (!efectivoDia.length && !elecDia.length) {
         detWrap.innerHTML = '<div class="caption">No se registraron cobros de ventas en esta fecha.</div>';
       } else {
-        detWrap.innerHTML = `<div class="caja-methods-list">${detalle
-          .map(
-            (r) => `
-          <div class="caja-method-row">
-            <span>${esc(r.moneda)} · ${esc(String(r.metodo_pago || '').replace(/_/g, ' '))} (${num(r.cantidad)})</span>
-            <strong>${money(r.total_moneda, r.moneda)}</strong>
-          </div>`
-          )
-          .join('')}</div>`;
+        const htmlEfec = efectivoDia.length
+          ? `<div style="font-size:12px;font-weight:650;color:#166534;margin-bottom:4px">Efectivo recibido hoy</div>
+             <div class="caja-methods-list" style="margin-bottom:10px">${efectivoDia
+               .map(
+                 (r) => `
+               <div class="caja-method-row">
+                 <span>${esc(r.moneda)} · Efectivo (${num(r.cantidad)})</span>
+                 <strong>${money(r.total_moneda, r.moneda)}</strong>
+               </div>`
+               )
+               .join('')}</div>`
+          : '';
+        const htmlElec = elecDia.length
+          ? `<div style="font-size:12px;font-weight:650;color:#1E3A8A;margin-bottom:4px">Bancos / Electrónicos hoy <small style="font-weight:400;color:#64748B">(no entran en gaveta)</small></div>
+             <div class="caja-methods-list">${elecDia
+               .map(
+                 (r) => `
+               <div class="caja-method-row">
+                 <span>${esc(r.moneda)} · ${esc(String(r.metodo_pago || '').replace(/_/g, ' '))} (${num(r.cantidad)})</span>
+                 <strong>${money(r.total_moneda, r.moneda)}</strong>
+               </div>`
+               )
+               .join('')}</div>`
+          : '';
+        detWrap.innerHTML = htmlEfec + htmlElec;
       }
 
       const egrWrap = $('#cierre-egresos-resumen', main);
       const gastos = d.gastos_lista || [];
+      const trasladosAll = d.traslados_lista || [];
+      const trasladosSalientes = trasladosAll.filter(
+        (t) => !state.ubicacion || t.fk_ubicacion_origen === state.ubicacion
+      );
+      const trasladosEntrantes = state.ubicacion
+        ? trasladosAll.filter((t) => t.fk_ubicacion_destino === state.ubicacion)
+        : [];
+
+      let salidasHtml = '';
       if (gastos.length) {
-        egrWrap.innerHTML = `
-          <h4 style="margin:0 0 6px;font-size:13px;color:#4B5666">Gastos de caja chica del día (${gastos.length})</h4>
-          <div class="caja-methods-list">${gastos
+        salidasHtml += `
+          <h4 style="margin:8px 0 6px;font-size:12.5px;color:#C53030">Gastos de caja chica del día (${gastos.length})</h4>
+          <div class="caja-methods-list" style="margin-bottom:10px">${gastos
             .map(
               (g) => `
             <div class="caja-method-row">
-              <span>${esc(g.concepto)}${g.categoria_gasto ? ' · ' + esc(g.categoria_gasto) : ''}</span>
+              <span>${esc(g.concepto)}${g.categoria_gasto ? ' · ' + esc(g.categoria_gasto) : ''} · ${esc(g.metodo_pago)}</span>
               <strong style="color:#C53030">− ${money(g.monto, g.moneda)}</strong>
             </div>`
             )
             .join('')}</div>`;
-      } else {
-        egrWrap.innerHTML = '';
       }
 
-      $('#arq-esp-usd', main).textContent = `(Esp: ${money(esp.USD || 0, 'USD')})`;
-      $('#arq-esp-cop', main).textContent = `(Esp: ${money(esp.COP || 0, 'COP')})`;
-      $('#arq-esp-ves', main).textContent = `(Esp: ${money(esp.VES || 0, 'VES')})`;
-      $('#arq-esp-usdt', main).textContent = `(Esp: ${money(esp.USDT || 0, 'USDT')})`;
-      $('#arq-usd', main).value = Number(esp.USD || 0).toFixed(2);
-      $('#arq-cop', main).value = Number(esp.COP || 0).toFixed(2);
-      $('#arq-ves', main).value = Number(esp.VES || 0).toFixed(2);
-      $('#arq-usdt', main).value = Number(esp.USDT || 0).toFixed(2);
+      if (trasladosSalientes.length) {
+        salidasHtml += `
+          <h4 style="margin:8px 0 6px;font-size:12.5px;color:#C53030">Retiros / Traslados salientes (${trasladosSalientes.length})</h4>
+          <div class="caja-methods-list" style="margin-bottom:10px">${trasladosSalientes
+            .map(
+              (t) => `
+            <div class="caja-method-row">
+              <span>${esc(t.origen_nombre || t.fk_ubicacion_origen)} → ${esc(t.destino_nombre || t.fk_ubicacion_destino)}${t.responsable ? ' · ' + esc(t.responsable) : ''}</span>
+              <strong style="color:#C53030">− ${money(t.monto, t.moneda)}</strong>
+            </div>`
+            )
+            .join('')}</div>`;
+      }
+
+      if (trasladosEntrantes.length) {
+        salidasHtml += `
+          <h4 style="margin:8px 0 6px;font-size:12.5px;color:#166534">Traslados recibidos hoy (${trasladosEntrantes.length})</h4>
+          <div class="caja-methods-list" style="margin-bottom:10px">${trasladosEntrantes
+            .map(
+              (t) => `
+            <div class="caja-method-row">
+              <span>← ${esc(t.origen_nombre || t.fk_ubicacion_origen)}${t.responsable ? ' · ' + esc(t.responsable) : ''}</span>
+              <strong style="color:#166534">+ ${money(t.monto, t.moneda)}</strong>
+            </div>`
+            )
+            .join('')}</div>`;
+      }
+
+      if (!gastos.length && !trasladosSalientes.length) {
+        salidasHtml += '<div class="caption" style="margin-top:8px">Sin gastos ni retiros salientes en esta fecha.</div>';
+      }
+
+      const monedasSalidas = ['USD', 'COP', 'VES', 'USDT'].filter(
+        (m) => Number(egr[m] || 0) + Number(ret[m] || 0) > 0
+      );
+      const monedasEsp = ['USD', 'COP', 'VES', 'USDT'].filter((m) => Number(esp[m] || 0) > 0);
+      if (monedasSalidas.length || monedasEsp.length) {
+        salidasHtml += `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #E5E9F0;display:grid;gap:6px">`;
+        if (monedasSalidas.length) {
+          salidasHtml += `<div class="caja-method-row"><span>Total salidas hoy</span><strong style="color:#C53030">${monedasSalidas
+            .map((m) => '− ' + money(Number(egr[m] || 0) + Number(ret[m] || 0), m))
+            .join(' · ')}</strong></div>`;
+        }
+        if (monedasEsp.length) {
+          salidasHtml += `<div class="caja-method-row"><span>Efectivo esperado en gaveta</span><strong>${monedasEsp
+            .map((m) => money(esp[m], m))
+            .join(' · ')}</strong></div>`;
+        }
+        salidasHtml += '</div>';
+      }
+
+      egrWrap.innerHTML = salidasHtml;
+
+      const sedeMsg = $('#cierre-arq-sede-msg', main);
+      const formEl = $('#form-guardar-cierre', main);
+      const sinSede = !state.ubicacion;
+      if (sedeMsg && formEl) {
+        if (sinSede) {
+          ErpAlert.renderLista(sedeMsg, [
+            {
+              tipo: 'info',
+              titulo: 'Selecciona una sucursal específica',
+              mensaje: 'En "Todas las sedes" ves el resumen consolidado. Elige una sede arriba (ej. Sucursal 1 o Depósito Principal) para contar su efectivo y guardar el cierre.'
+            }
+          ]);
+          formEl.hidden = true;
+        } else {
+          ErpAlert.renderLista(sedeMsg, []);
+          formEl.hidden = false;
+        }
+      }
+
+      $('#arq-esp-usd', main).textContent = `(Esp. efectivo: ${money(esp.USD || 0, 'USD')})`;
+      $('#arq-esp-cop', main).textContent = `(Esp. efectivo: ${money(esp.COP || 0, 'COP')})`;
+      $('#arq-esp-ves', main).textContent = `(Esp. efectivo: ${money(esp.VES || 0, 'VES')})`;
+      $('#arq-esp-usdt', main).textContent = `(Esp. efectivo: ${money(esp.USDT || 0, 'USDT')})`;
+      $('#arq-usd', main).value = '';
+      $('#arq-cop', main).value = '';
+      $('#arq-ves', main).value = '';
+      $('#arq-usdt', main).value = '';
+
+      const mostrarOtras = Number(esp.VES || 0) > 0 || Number(esp.USDT || 0) > 0;
+      if (wrapArqOtras && btnArqOtras) {
+        wrapArqOtras.hidden = !mostrarOtras;
+        btnArqOtras.textContent = mostrarOtras ? '− Ocultar VES y USDT' : '+ Mostrar VES y USDT';
+      }
       actualizarPreviewDiferencias();
 
       const creds = d.facturas_credito || [];
@@ -879,19 +1009,52 @@ globalThis.VistaCaja = (function () {
         e.preventDefault();
         const errBox = $('#arq-err', main);
         errBox.style.display = 'none';
+        const esp = state.cierreData?.esperado_por_moneda || {};
+        const obs = ($('#arq-obs', main).value || '').trim();
+
+        const campos = [
+          ['USD', '#arq-usd'],
+          ['COP', '#arq-cop'],
+          ['VES', '#arq-ves'],
+          ['USDT', '#arq-usdt']
+        ];
+        const contadoPayload = {};
+        let hayDif = false;
+
+        for (const [m, sel] of campos) {
+          const txt = ($(sel, main)?.value || '').trim();
+          const esperadoVal = Number(esp[m] || 0);
+          if (txt === '') {
+            if (esperadoVal > 0) {
+              errBox.textContent = `Ingresa el efectivo contado en ${m} (escribe 0 si la gaveta quedó vacía).`;
+              errBox.style.display = 'block';
+              $(sel, main)?.focus();
+              return;
+            }
+            contadoPayload[m] = 0;
+          } else {
+            contadoPayload[m] = parseNumero(txt);
+          }
+          if (Math.abs(contadoPayload[m] - esperadoVal) > 0.01) {
+            hayDif = true;
+          }
+        }
+
+        if (hayDif && obs.length < 5) {
+          errBox.textContent = 'Hay una diferencia (faltante o sobrante). Explica el motivo en Observaciones (mínimo 5 caracteres).';
+          errBox.style.display = 'block';
+          $('#arq-obs', main)?.focus();
+          return;
+        }
+
         const btn = $('#btn-guardar-cierre', main);
         btn.disabled = true;
         try {
           const res = await ErpApi.post('/caja/cierres', {
             fecha: state.cierreFecha,
             ubicacion: state.ubicacion || null,
-            contado_por_moneda: {
-              USD: Number($('#arq-usd', main).value || 0),
-              COP: Number($('#arq-cop', main).value || 0),
-              VES: Number($('#arq-ves', main).value || 0),
-              USDT: Number($('#arq-usdt', main).value || 0)
-            },
-            observaciones: ($('#arq-obs', main).value || '').trim() || null
+            contado_por_moneda: contadoPayload,
+            observaciones: obs || null
           });
           $('#arq-obs', main).value = '';
           toast(`Cierre ${res.data?.numero_cierre || ''} guardado correctamente.`);

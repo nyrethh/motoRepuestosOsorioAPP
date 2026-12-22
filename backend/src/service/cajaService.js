@@ -260,17 +260,10 @@ async function obtenerCierreDia(query = {}, actor = null) {
   const fecha = normalizarFechaISO(query.fecha);
   const ubicacion = resolverUbicacionConsulta(query.ubicacion, actor);
 
-  const [resumen, saldosActuales] = await Promise.all([
+  const [resumen, saldosCorte] = await Promise.all([
     cierreRepository.obtenerResumenDia({ fecha, ubicacion }),
-    cajaRepository.obtenerSaldos({ ubicacion })
+    cierreRepository.obtenerSaldosAlCorte({ fecha, ubicacion })
   ]);
-
-  const esperadoPorMoneda = {
-    USD: redondear2(saldosActuales.resumen_monedas?.USD),
-    COP: redondear2(saldosActuales.resumen_monedas?.COP),
-    VES: redondear2(saldosActuales.resumen_monedas?.VES),
-    USDT: redondear2(saldosActuales.resumen_monedas?.USDT)
-  };
 
   let ubicacionNombre = 'Todas las sedes';
   if (ubicacion) {
@@ -281,13 +274,23 @@ async function obtenerCierreDia(query = {}, actor = null) {
   return {
     ...resumen,
     ubicacion_nombre: ubicacionNombre,
-    esperado_por_moneda: esperadoPorMoneda
+    esperado_por_moneda: saldosCorte.esperado_efectivo_por_moneda,
+    esperado_efectivo_por_moneda: saldosCorte.esperado_efectivo_por_moneda,
+    saldo_total_al_corte: saldosCorte.saldo_total_al_corte,
+    saldo_electronicos_al_corte: saldosCorte.saldo_electronicos_al_corte
   };
 }
 
 async function registrarCierreDia(datos = {}, actor, ip) {
   const fecha = normalizarFechaISO(datos.fecha);
   const ubicacion = resolverUbicacionConsulta(datos.ubicacion, actor);
+
+  if (!ubicacion) {
+    throw new AppError(
+      'Selecciona una sucursal específica para registrar el arqueo físico y guardar el cierre.',
+      400
+    );
+  }
 
   const resumen = await obtenerCierreDia({ fecha, ubicacion }, actor);
   const esperado = resumen.esperado_por_moneda;
@@ -298,13 +301,27 @@ async function registrarCierreDia(datos = {}, actor, ip) {
   let hayDiferencia = false;
 
   for (const mon of cierreRepository.MONEDAS) {
+    const esperadoVal = Number(esperado[mon] || 0);
     const raw = contadoInput[mon];
-    const val = raw === undefined || raw === null || raw === '' ? esperado[mon] : Number(raw);
-    if (!Number.isFinite(val) || val < 0) {
-      throw new AppError(`El monto contado en ${mon} debe ser un número mayor o igual a 0.`, 400);
+    const vacio = raw === undefined || raw === null || raw === '';
+
+    if (vacio) {
+      if (esperadoVal > 0) {
+        throw new AppError(
+          `Debes ingresar el efectivo contado en ${mon} (escribe 0 si la gaveta quedó vacía).`,
+          400
+        );
+      }
+      contado[mon] = 0;
+    } else {
+      const val = Number(raw);
+      if (!Number.isFinite(val) || val < 0) {
+        throw new AppError(`El monto contado en ${mon} debe ser un número mayor o igual a 0.`, 400);
+      }
+      contado[mon] = redondear2(val);
     }
-    contado[mon] = redondear2(val);
-    diferencia[mon] = redondear2(contado[mon] - esperado[mon]);
+
+    diferencia[mon] = redondear2(contado[mon] - esperadoVal);
     if (Math.abs(diferencia[mon]) > 0.01) {
       hayDiferencia = true;
     }
@@ -313,6 +330,14 @@ async function registrarCierreDia(datos = {}, actor, ip) {
   const observaciones = datos.observaciones
     ? String(datos.observaciones).trim().slice(0, 300)
     : null;
+
+  if (hayDiferencia && (!observaciones || observaciones.length < 5)) {
+    throw new AppError(
+      'Hay una diferencia (faltante o sobrante) en el arqueo. Debes explicar el motivo en Observaciones (mínimo 5 caracteres).',
+      400
+    );
+  }
+
   const estado = hayDiferencia ? 'con_diferencia' : 'cuadrada';
 
   return db.withTransaction(async (client) => {
@@ -343,6 +368,9 @@ async function registrarCierreDia(datos = {}, actor, ip) {
           retiros_por_moneda: resumen.retiros_por_moneda,
           neto_dia_por_moneda: resumen.neto_dia_por_moneda,
           ingresos_detalle: resumen.ingresos_detalle,
+          efectivo_dia_detalle: resumen.efectivo_dia_detalle,
+          electronicos_dia_detalle: resumen.electronicos_dia_detalle,
+          saldo_total_al_corte: resumen.saldo_total_al_corte,
           gastos_lista: resumen.gastos_lista,
           facturas_credito: resumen.facturas_credito
         },

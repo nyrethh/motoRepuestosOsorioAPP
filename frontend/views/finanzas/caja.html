@@ -173,33 +173,42 @@
 
     <div class="form-grid" style="gap:16px;align-items:start">
       <div class="panel" style="margin:0;padding:14px;background:#FAFBFD">
-        <h3 style="margin:0 0 8px;font-size:14px">Desglose de ingresos por moneda y método</h3>
+        <h3 style="margin:0 0 8px;font-size:14px">Ingresos del día (Efectivo vs Electrónicos)</h3>
         <div id="cierre-ingresos-detalle" class="caption">Sin cobros registrados en esta fecha.</div>
         <div id="cierre-egresos-resumen" style="margin-top:12px"></div>
       </div>
 
       <div class="panel" style="margin:0;padding:14px;background:#FAFBFD" id="cierre-arqueo-box">
         <h3 style="margin:0 0 6px;font-size:14px">Arqueo físico y guardar cierre</h3>
-        <p class="caption" style="margin:0 0 12px">Compara lo que el sistema espera en caja ahora con el dinero contado físicamente y guarda el acta oficial.</p>
+        <p class="caption" style="margin:0 0 12px">Cuenta únicamente el efectivo físico en gaveta al corte de la fecha seleccionada (no incluye Zelle, Pago móvil ni transferencias).</p>
+
+        <div id="cierre-arq-sede-msg" hidden></div>
+
         <form id="form-guardar-cierre" class="modal-form" style="gap:10px">
           <div class="form-grid" style="gap:10px">
             <label>Contado USD <small id="arq-esp-usd" style="display:inline;color:#4B5666"></small>
-              <input type="number" step="0.01" min="0" id="arq-usd" inputmode="decimal">
+              <input type="text" id="arq-usd" inputmode="decimal" autocomplete="off">
             </label>
             <label>Contado COP <small id="arq-esp-cop" style="display:inline;color:#4B5666"></small>
-              <input type="number" step="0.01" min="0" id="arq-cop" inputmode="decimal">
+              <input type="text" id="arq-cop" inputmode="decimal" autocomplete="off">
             </label>
           </div>
-          <div class="form-grid" style="gap:10px">
+
+          <div>
+            <button type="button" class="inline-link" id="btn-arq-otras" style="font-size:12px">+ Mostrar VES y USDT</button>
+          </div>
+
+          <div id="arq-otras-monedas" class="form-grid" style="gap:10px" hidden>
             <label>Contado VES <small id="arq-esp-ves" style="display:inline;color:#4B5666"></small>
-              <input type="number" step="0.01" min="0" id="arq-ves" inputmode="decimal">
+              <input type="text" id="arq-ves" inputmode="decimal" autocomplete="off">
             </label>
             <label>Contado USDT <small id="arq-esp-usdt" style="display:inline;color:#4B5666"></small>
-              <input type="number" step="0.01" min="0" id="arq-usdt" inputmode="decimal">
+              <input type="text" id="arq-usdt" inputmode="decimal" autocomplete="off">
             </label>
           </div>
+
           <div id="arq-diff-preview" style="font-size:12.5px"></div>
-          <label>Observaciones (opcional)
+          <label>Observaciones <span id="arq-obs-req" class="badge-err" style="margin-left:6px" hidden>Obligatorio por diferencia</span>
             <input type="text" id="arq-obs" maxlength="300">
           </label>
           <div class="error" id="arq-err" role="alert"></div>

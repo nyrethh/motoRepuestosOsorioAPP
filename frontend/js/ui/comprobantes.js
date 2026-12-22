@@ -1458,7 +1458,7 @@ globalThis.ErpComprobantes = (function () {
                 <th>Moneda</th>
                 <th class="num">Ingresos hoy</th>
                 <th class="num">Gastos hoy</th>
-                <th class="num">Esperado caja</th>
+                <th class="num">Esperado efectivo</th>
                 <th class="num">Contado</th>
                 <th class="num">Diferencia</th>
               </tr>

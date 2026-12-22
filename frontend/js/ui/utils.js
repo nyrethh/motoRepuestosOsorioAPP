@@ -68,19 +68,12 @@
     input.dataset.numMask = '1';
 
     const formatearTexto = (raw) => {
-      let limpio = String(raw || '').replace(/[^\d.,]/g, '');
-      // Si el usuario teclea '.' en teclado numérico cuando ya no hay ',', tratarlo como ',' si son <=2 decimales y no es parte de miles, o simplemente dejar que '.' se convierta en ',' solo si el usuario no está pegando miles
-      const tieneComa = limpio.includes(',');
-      if (!tieneComa && limpio.includes('.')) {
-        const partesPto = limpio.split('.');
-        if (partesPto.length === 2 && partesPto[1].length <= maxDec) {
-          limpio = partesPto[0] + ',' + partesPto[1];
-        }
-      }
+      const limpio = String(raw || '').replace(/[^\d,]/g, '');
+      if (!limpio) return '';
       const idxComa = limpio.indexOf(',');
       let ent = idxComa >= 0 ? limpio.slice(0, idxComa) : limpio;
-      let dec = idxComa >= 0 ? limpio.slice(idxComa + 1).replace(/[.,]/g, '').slice(0, maxDec) : '';
-      ent = ent.replace(/\./g, '').replace(/^0+(?=\d)/, '');
+      const dec = idxComa >= 0 ? limpio.slice(idxComa + 1).replace(/,/g, '').slice(0, maxDec) : '';
+      ent = ent.replace(/^0+(?=\d)/, '');
       const entMiles = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
       return idxComa >= 0 ? `${entMiles || '0'},${dec}` : entMiles;
     };

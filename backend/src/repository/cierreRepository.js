@@ -180,6 +180,9 @@ async function obtenerResumenDia({ fecha, ubicacion = null }) {
     paramsEx
   );
 
+  const efectivoDiaDetalle = ingresosDetalle.filter((i) => i.metodo_pago === 'efectivo');
+  const electronicosDiaDetalle = ingresosDetalle.filter((i) => i.metodo_pago !== 'efectivo');
+
   const f = factRows[0] || {};
   return {
     fecha,
@@ -198,10 +201,86 @@ async function obtenerResumenDia({ fecha, ubicacion = null }) {
     retiros_por_moneda: retirosPorMoneda,
     neto_dia_por_moneda: netoDiaPorMoneda,
     ingresos_detalle: ingresosDetalle,
+    efectivo_dia_detalle: efectivoDiaDetalle,
+    electronicos_dia_detalle: electronicosDiaDetalle,
     gastos_lista: gastosLista,
     traslados_lista: trasladosLista,
     facturas_credito: creditosRows,
     cierres_previos: cierresPrevios
+  };
+}
+
+async function obtenerSaldosAlCorte({ fecha, ubicacion = null } = {}, client = null) {
+  const executor = client || db;
+  const params = [fecha];
+  const filtroUbic = ubicacion ? (params.push(ubicacion), `WHERE f.id_ubicacion = $2`) : '';
+
+  const { rows } = await executor.query(
+    `WITH flujos AS (
+       SELECT
+         v.fk_ubicacion_origen AS id_ubicacion,
+         pv.moneda::text AS moneda,
+         pv.metodo_pago::text AS metodo_pago,
+         pv.monto_recibido::numeric(14,2) AS delta_original
+       FROM pagos_ventas pv
+       JOIN ventas v ON v.id_venta = pv.fk_venta
+       WHERE v.estado_venta = 'completada'
+         AND (pv.fecha_pago AT TIME ZONE '${TZ}')::date <= $1::date
+
+       UNION ALL
+
+       SELECT
+         mc.fk_ubicacion_destino AS id_ubicacion,
+         mc.moneda::text AS moneda,
+         mc.metodo_pago::text AS metodo_pago,
+         mc.monto::numeric(14,2) AS delta_original
+       FROM movimientos_caja mc
+       WHERE mc.estado = 'activo'
+         AND mc.fk_ubicacion_destino IS NOT NULL
+         AND (mc.fecha AT TIME ZONE '${TZ}')::date <= $1::date
+
+       UNION ALL
+
+       SELECT
+         mc.fk_ubicacion_origen AS id_ubicacion,
+         mc.moneda::text AS moneda,
+         mc.metodo_pago::text AS metodo_pago,
+         (-mc.monto)::numeric(14,2) AS delta_original
+       FROM movimientos_caja mc
+       WHERE mc.estado = 'activo'
+         AND mc.fk_ubicacion_origen IS NOT NULL
+         AND (mc.fecha AT TIME ZONE '${TZ}')::date <= $1::date
+     )
+     SELECT
+       f.moneda,
+       f.metodo_pago,
+       COALESCE(SUM(f.delta_original), 0)::numeric(14,2) AS saldo_original
+     FROM flujos f
+     ${filtroUbic}
+     GROUP BY f.moneda, f.metodo_pago`,
+    params
+  );
+
+  const esperadoEfectivo = mapaMonedasCero();
+  const saldoTotalCorte = mapaMonedasCero();
+  const saldoElectronicosCorte = mapaMonedasCero();
+
+  for (const r of rows) {
+    const mon = r.moneda;
+    if (!MONEDAS.includes(mon)) continue;
+    const monto = Number(r.saldo_original || 0);
+    saldoTotalCorte[mon] = redondear2(saldoTotalCorte[mon] + monto);
+    if (r.metodo_pago === 'efectivo') {
+      esperadoEfectivo[mon] = redondear2(esperadoEfectivo[mon] + monto);
+    } else {
+      saldoElectronicosCorte[mon] = redondear2(saldoElectronicosCorte[mon] + monto);
+    }
+  }
+
+  return {
+    esperado_efectivo_por_moneda: esperadoEfectivo,
+    saldo_total_al_corte: saldoTotalCorte,
+    saldo_electronicos_al_corte: saldoElectronicosCorte
   };
 }
 
@@ -305,6 +384,7 @@ async function listarCierres({
 module.exports = {
   MONEDAS,
   obtenerResumenDia,
+  obtenerSaldosAlCorte,
   crearCierre,
   obtenerCierrePorId,
   listarCierres
