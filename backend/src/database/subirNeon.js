@@ -17,19 +17,33 @@ async function main() {
     process.exit(1);
   }
 
-  const sqlPath = path.join(__dirname, 'neon_init.sql');
-  const sql = fs.readFileSync(sqlPath, 'utf8');
+  const sqlDir = path.join(__dirname, 'sql');
+  const sqlFiles = fs
+    .readdirSync(sqlDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
 
+  if (sqlFiles.length === 0) {
+    console.error(`No se encontraron archivos .sql en ${sqlDir}`);
+    process.exit(1);
+  }
+
+  const isLocal = /localhost|127\.0\.0\.1/i.test(databaseUrl);
   const client = new Client({
     connectionString: databaseUrl,
-    ssl: { rejectUnauthorized: false }
+    ssl: isLocal ? false : { rejectUnauthorized: false }
   });
 
   try {
-    console.log('[NEON] Conectando a la base de datos...');
+    console.log('[DB-INIT] Conectando a la base de datos...');
     await client.connect();
-    console.log('[NEON] Ejecutando neon_init.sql (esquema + triggers + CRUD + seed)...');
-    await client.query(sql);
+
+    for (const file of sqlFiles) {
+      const fullPath = path.join(sqlDir, file);
+      const sql = fs.readFileSync(fullPath, 'utf8');
+      console.log(`[DB-INIT] Ejecutando ${file}...`);
+      await client.query(sql);
+    }
 
     const { rows } = await client.query(
       "SELECT COUNT(*)::int AS total_tablas FROM information_schema.tables WHERE table_schema = 'public'"
@@ -38,10 +52,10 @@ async function main() {
       "SELECT usuario, correo FROM usuarios WHERE usuario = 'admin'"
     );
 
-    console.log(`[NEON] Listo. Tablas creadas en public: ${rows[0].total_tablas}`);
-    console.log('[NEON] Usuario inicial verificado:', adminRows[0] || 'no encontrado');
+    console.log(`[DB-INIT] Listo. Tablas creadas en public: ${rows[0].total_tablas}`);
+    console.log('[DB-INIT] Usuario inicial verificado:', adminRows[0] || 'no encontrado');
   } catch (err) {
-    console.error('[NEON] Error al inicializar la BD:', err.message);
+    console.error('[DB-INIT] Error al inicializar la BD:', err.message);
     if (err.detail) console.error('Detalle:', err.detail);
     if (err.where) console.error('Ubicación:', err.where);
     process.exitCode = 1;
