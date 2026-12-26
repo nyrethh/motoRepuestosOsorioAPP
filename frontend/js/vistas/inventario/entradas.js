@@ -1295,6 +1295,8 @@ globalThis.VistaEntradas = (function () {
             fk_proveedor,
             fk_ubicacion_destino,
             tipo_pago,
+            moneda_pactada: monedaCompra,
+            tasa_pactada: monedaCompra === 'USD' ? 1 : tasa,
             detalles
           };
           if (tipo_pago === 'contado') {

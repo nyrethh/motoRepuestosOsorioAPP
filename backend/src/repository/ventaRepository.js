@@ -79,7 +79,7 @@ async function listar({
            0
          )
        )::numeric(10,2) AS saldo_base
-     FROM ventas_listado() v
+     FROM ventas v
      LEFT JOIN clientes c ON c.id_cliente = v.fk_cliente
      JOIN usuarios u ON u.id_usuario = v.fk_usuario
      JOIN ubicaciones ub ON ub.id_ubicacion = v.fk_ubicacion_origen
@@ -261,12 +261,23 @@ async function agregarPago(p, client) {
   return rows[0].id_pago_venta;
 }
 
+async function actualizarMonedaPactada(idVenta, { moneda_pactada = 'USD', tasa_pactada = 1 }, client) {
+  await client.query(
+    `UPDATE ventas
+     SET moneda_pactada = $2,
+         tasa_pactada = $3
+     WHERE id_venta = $1`,
+    [idVenta, moneda_pactada, tasa_pactada]
+  );
+}
+
 module.exports = {
   listar,
   obtenerPorId,
   obtenerDetalles,
   obtenerPagos,
   agregarVenta,
+  actualizarMonedaPactada,
   modificarVenta,
   agregarDetalle,
   agregarFactura,

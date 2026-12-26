@@ -147,6 +147,22 @@ async function crear(datos, actor, ip) {
     }
   }
 
+  const MONEDAS_PACTADAS = ['USD', 'VES', 'COP', 'USDT'];
+  const moneda_pactada = String(datos.moneda_pactada || pagoInicial?.moneda || monedaBase)
+    .trim()
+    .toUpperCase();
+  if (!MONEDAS_PACTADAS.includes(moneda_pactada)) {
+    throw new AppError(`Moneda pactada inválida: "${moneda_pactada}".`, 400);
+  }
+  const tasaRaw =
+    moneda_pactada === 'USD'
+      ? 1
+      : Number(datos.tasa_pactada || pagoInicial?.tasa_cambio || 0);
+  if (!Number.isFinite(tasaRaw) || tasaRaw <= 0) {
+    throw new AppError(`Ingresa una tasa de cambio válida para ${moneda_pactada}.`, 400);
+  }
+  const tasa_pactada = redondear(tasaRaw, 4);
+
   return db.withTransaction(async (client) => {
     const numero_compra = await siguienteNumero(client, {
       tabla: 'compras',
@@ -164,6 +180,12 @@ async function crear(datos, actor, ip) {
         tipo_pago,
         estado_compra: 'completada'
       },
+      client
+    );
+
+    await compraRepository.actualizarMonedaPactada(
+      id_compra,
+      { moneda_pactada, tasa_pactada },
       client
     );
 

@@ -61,6 +61,15 @@ CREATE INDEX IF NOT EXISTS idx_cierres_caja_ubic  ON cierres_caja (fk_ubicacion,
 ALTER TABLE productos
   ADD COLUMN IF NOT EXISTS es_servicio BOOLEAN NOT NULL DEFAULT FALSE;
 
+-- 4. Moneda y tasa pactada en ventas y compras (respalda deudas a crédito en moneda original)
+ALTER TABLE ventas
+  ADD COLUMN IF NOT EXISTS moneda_pactada VARCHAR(10) NOT NULL DEFAULT 'USD',
+  ADD COLUMN IF NOT EXISTS tasa_pactada   NUMERIC(12,4) NOT NULL DEFAULT 1;
+
+ALTER TABLE compras
+  ADD COLUMN IF NOT EXISTS moneda_pactada VARCHAR(10) NOT NULL DEFAULT 'USD',
+  ADD COLUMN IF NOT EXISTS tasa_pactada   NUMERIC(12,4) NOT NULL DEFAULT 1;
+
 CREATE OR REPLACE FUNCTION fn_generar_movimiento_venta() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     v_origen      TEXT;

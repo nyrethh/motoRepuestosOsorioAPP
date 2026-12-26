@@ -3,9 +3,17 @@ globalThis.VentasDetalle = (function () {
   async function abrirModal(idVenta, tasaCopRef = 0) {
     const res = await ErpApi.get(`/ventas/${idVenta}`);
     const v = res.data;
-    const equivCop = (usd) => {
-      if (!(tasaCopRef > 0) || !(Number(usd) > 0)) return '';
-      return ` <small style="color:var(--muted);font-weight:500">(≈ ${money(ErpMoneda.desdeBase(usd, 'COP', tasaCopRef), 'COP')})</small>`;
+    const monPact = v.moneda_pactada || 'USD';
+    const tasaPact = Number(v.tasa_pactada || 0);
+    const equivMoneda = (usd) => {
+      if (!(Number(usd) > 0)) return '';
+      if (monPact !== 'USD' && tasaPact > 0) {
+        return ` <small style="color:var(--muted);font-weight:500">(${money(ErpMoneda.desdeBase(usd, monPact, tasaPact), monPact)} · Tasa ${formatearNumeroInput(tasaPact)})</small>`;
+      }
+      if (tasaCopRef > 0) {
+        return ` <small style="color:var(--muted);font-weight:500">(≈ ${money(ErpMoneda.desdeBase(usd, 'COP', tasaCopRef), 'COP')})</small>`;
+      }
+      return '';
     };
     openModal(
       `
@@ -16,6 +24,7 @@ globalThis.VentasDetalle = (function () {
         <div><small>Sede</small><strong>${esc(v.ubicacion_nombre)}</strong></div>
         <div><small>Cliente</small><strong>${esc(v.cliente_nombre || 'Cliente general')}</strong></div>
         <div><small>Tipo de pago</small><strong>${v.tipo_pago === 'credito' ? 'Crédito (CxC)' : 'Contado'}</strong></div>
+        ${monPact !== 'USD' && tasaPact > 0 ? `<div><small>Moneda pactada</small><strong>${esc(monPact)} · Tasa ${formatearNumeroInput(tasaPact)}</strong></div>` : ''}
       </div>
 
       <h3 style="font-size:14px;margin:0 0 8px">Productos vendidos</h3>
@@ -43,8 +52,8 @@ globalThis.VentasDetalle = (function () {
         <div><span>Subtotal</span><strong>${money(v.subtotal, v.moneda_base)}</strong></div>
         <div><span>Descuento</span><span>− ${money(v.descuento, v.moneda_base)}</span></div>
         <div><span>Impuesto</span><span>+ ${money(v.impuesto, v.moneda_base)}</span></div>
-        <div class="detail-balance"><strong>Total</strong><strong>${money(v.total_base, v.moneda_base)}${equivCop(v.total_base)}</strong></div>
-        <div><span>Saldo pendiente</span><strong>${money(v.saldo_base, v.moneda_base)}${equivCop(v.saldo_base)}</strong></div>
+        <div class="detail-balance"><strong>Total</strong><strong>${money(v.total_base, v.moneda_base)}${equivMoneda(v.total_base)}</strong></div>
+        <div><span>Saldo pendiente</span><strong>${money(v.saldo_base, v.moneda_base)}${equivMoneda(v.saldo_base)}</strong></div>
       </div>
 
       ${

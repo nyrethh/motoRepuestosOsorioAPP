@@ -24,6 +24,16 @@ globalThis.VistaCxC = (function () {
       return `<small>≈ ${money(ErpMoneda.desdeBase(montoUsd, 'COP', tasaCopRef), 'COP')}</small>`;
     };
 
+    const subMonedaFactura = (f, montoUsd) => {
+      if (!(Number(montoUsd) > 0)) return '';
+      const monP = f.moneda_pactada || 'USD';
+      const tasaP = Number(f.tasa_pactada || 0);
+      if (monP !== 'USD' && tasaP > 0) {
+        return `<small>${money(ErpMoneda.desdeBase(montoUsd, monP, tasaP), monP)} · Tasa ${formatearNumeroInput(tasaP)}</small>`;
+      }
+      return subCop(montoUsd);
+    };
+
     const pintar = (lista, totalFiltrado = lista) => {
       const sumSaldo = totalFiltrado.reduce((a, f) => a + Number(f.saldo_base || 0), 0);
       const sumAbonado = totalFiltrado.reduce((a, f) => a + Number(f.abonado_base || 0), 0);
@@ -68,12 +78,12 @@ globalThis.VistaCxC = (function () {
             <td data-label="Cliente">${esc(f.cliente_nombre || 'General')}</td>
             <td data-label="Emisión">${date(f.fecha_emision)}</td>
             <td data-label="Antig.">${num(f.antiguedad_dias)} d</td>
-            <td data-label="Total">${money(f.total_base)}${subCop(f.total_base)}</td>
+            <td data-label="Total">${money(f.total_base)}${subMonedaFactura(f, f.total_base)}</td>
             <td data-label="Abonado">${money(f.abonado_base)}</td>
-            <td data-label="Saldo"><strong>${money(f.saldo_base)}</strong>${subCop(f.saldo_base)}</td>
+            <td data-label="Saldo"><strong>${money(f.saldo_base)}</strong>${subMonedaFactura(f, f.saldo_base)}</td>
             <td data-label="Estado"><span class="${f.estado_fact === 'pagada' ? 'badge-ok' : f.estado_fact === 'pendiente' ? 'badge-warn' : 'badge-err'}">${esc(f.estado_fact)}</span></td>
             <td data-label="Acciones" class="row-actions">
-              ${puedeCobrar && f.estado_fact === 'pendiente' ? `<button type="button" class="button small" data-cobrar="${f.id_factura}" data-num="${esc(f.numero_factura)}" data-saldo="${f.saldo_base}">Cobrar</button>` : ''}
+              ${puedeCobrar && f.estado_fact === 'pendiente' ? `<button type="button" class="button small" data-cobrar="${f.id_factura}" data-num="${esc(f.numero_factura)}" data-saldo="${f.saldo_base}" data-moneda-pactada="${esc(f.moneda_pactada || 'USD')}" data-tasa-pactada="${Number(f.tasa_pactada || 1)}">Cobrar</button>` : ''}
               ${f.fk_cliente ? `<button type="button" class="button secondary small" data-ec-cli="${f.fk_cliente}">Estado cuenta</button>` : ''}
             </td>
           </tr>`
@@ -86,7 +96,9 @@ globalThis.VistaCxC = (function () {
             tipo: 'cxc',
             idObjetivo: b.dataset.cobrar,
             titulo: `Cobrar factura ${b.dataset.num}`,
-            saldoBase: Number(b.dataset.saldo)
+            saldoBase: Number(b.dataset.saldo),
+            monedaPactada: b.dataset.monedaPactada || 'USD',
+            tasaPactada: Number(b.dataset.tasaPactada || 1)
           });
       });
 

@@ -14,6 +14,7 @@ const { esPaginado, parsearPaginacion } = require('../utils/paginacion');
 const { AppError } = require('../middleware/errores');
 
 const MONEDAS_BASE = ['USD', 'VES', 'COP'];
+const MONEDAS_PACTADAS = ['USD', 'VES', 'COP', 'USDT'];
 
 async function listar(filtros = {}, actor = null) {
   const filtrosAplicados = { ...filtros };
@@ -191,6 +192,21 @@ async function crear(datos, actor, ip) {
     }
   }
 
+  const moneda_pactada = String(datos.moneda_pactada || pagoInicial?.moneda || moneda_base)
+    .trim()
+    .toUpperCase();
+  if (!MONEDAS_PACTADAS.includes(moneda_pactada)) {
+    throw new AppError(`Moneda pactada inválida: "${moneda_pactada}".`, 400);
+  }
+  const tasaRaw =
+    moneda_pactada === 'USD'
+      ? 1
+      : Number(datos.tasa_pactada || pagoInicial?.tasa_cambio || 0);
+  if (!Number.isFinite(tasaRaw) || tasaRaw <= 0) {
+    throw new AppError(`Ingresa una tasa de cambio válida para ${moneda_pactada}.`, 400);
+  }
+  const tasa_pactada = redondear(tasaRaw, 4);
+
   return db.withTransaction(async (client) => {
     const numero_venta = await siguienteNumero(client, {
       tabla: 'ventas',
@@ -217,6 +233,12 @@ async function crear(datos, actor, ip) {
         tipo_pago,
         estado_venta: 'completada'
       },
+      client
+    );
+
+    await ventaRepository.actualizarMonedaPactada(
+      id_venta,
+      { moneda_pactada, tasa_pactada },
       client
     );
 
@@ -503,6 +525,15 @@ async function crearRapida(datos, actor, ip) {
         total_base,
         tipo_pago: 'contado',
         estado_venta: 'completada'
+      },
+      client
+    );
+
+    await ventaRepository.actualizarMonedaPactada(
+      id_venta,
+      {
+        moneda_pactada: pagoInicial.moneda || 'USD',
+        tasa_pactada: pagoInicial.moneda === 'USD' ? 1 : pagoInicial.tasa_cambio
       },
       client
     );

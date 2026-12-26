@@ -258,6 +258,22 @@ globalThis.CajaCierres = (function () {
           ? `${creds.length} factura(s) a crédito emitida(s) el ${d.fecha} por ${money(f.total_credito_base || 0, 'USD')}.`
           : `No se emitieron facturas a crédito el ${d.fecha}.`;
 
+      const fmtCredMonto = (c, montoUsd, { strong = false, warn = false } = {}) => {
+        const monP = c.moneda_pactada || 'USD';
+        const tasaP = Number(c.tasa_pactada || 0);
+        const usaPactada = monP !== 'USD' && tasaP > 0;
+        const principalTxt = usaPactada
+          ? money(ErpMoneda.desdeBase(montoUsd, monP, tasaP), monP)
+          : money(montoUsd, c.moneda_base || 'USD');
+        const principalHtml = warn
+          ? `<span class="badge-warn">${principalTxt}</span>`
+          : strong
+            ? `<strong>${principalTxt}</strong>`
+            : principalTxt;
+        const subHtml = usaPactada ? `<small>Base: ${money(montoUsd, 'USD')}</small>` : '';
+        return principalHtml + subHtml;
+      };
+
       const tbCred = $('#tbody-cierre-creditos', main);
       tbCred.innerHTML =
         creds
@@ -273,12 +289,25 @@ globalThis.CajaCierres = (function () {
               ${c.cliente_documento ? `<small>${esc(c.cliente_documento)}</small>` : ''}
             </td>
             <td data-label="Sucursal">${esc(c.ubicacion_nombre)}</td>
-            <td data-label="Total"><strong>${money(c.total_base, c.moneda_base || 'USD')}</strong></td>
-            <td data-label="Abono inicial">${money(c.abonado_base, c.moneda_base || 'USD')}</td>
-            <td data-label="Saldo pendiente"><span class="badge-warn">${money(c.saldo_base, c.moneda_base || 'USD')}</span></td>
+            <td data-label="Total">${fmtCredMonto(c, c.total_base, { strong: true })}</td>
+            <td data-label="Abono inicial">${fmtCredMonto(c, c.abonado_base)}</td>
+            <td data-label="Saldo pendiente">${fmtCredMonto(c, c.saldo_base, { warn: true })}</td>
+            <td data-label="Acciones" class="row-actions">
+              <div class="icon-action-group">
+                <button type="button" class="icon-action-btn" data-cred-ver="${c.id_venta}" title="Ver detalle de factura" aria-label="Ver detalle">${ErpIcon('eye', 16)}</button>
+              </div>
+            </td>
           </tr>`
           )
-          .join('') || '<tr><td colspan="6" class="empty">No se emitieron facturas a crédito en esta fecha.</td></tr>';
+          .join('') || '<tr><td colspan="7" class="empty">No se emitieron facturas a crédito en esta fecha.</td></tr>';
+
+      tbCred.querySelectorAll('[data-cred-ver]').forEach((b) => {
+        b.onclick = () => {
+          if (globalThis.VentasDetalle) {
+            VentasDetalle.abrirModal(b.dataset.credVer);
+          }
+        };
+      });
     }
 
     async function cargarCierreDia() {

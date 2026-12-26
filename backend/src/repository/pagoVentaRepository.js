@@ -36,6 +36,8 @@ async function listarFacturas({ estado = 'pendiente', fk_cliente = null, ubicaci
        v.fk_cliente,
        v.fk_ubicacion_origen,
        v.moneda_base,
+       COALESCE(v.moneda_pactada, 'USD') AS moneda_pactada,
+       COALESCE(v.tasa_pactada, 1)::numeric(12,4) AS tasa_pactada,
        v.tipo_pago,
        v.estado_venta,
        c.nombre || ' ' || c.apellidos AS cliente_nombre,
@@ -53,7 +55,7 @@ async function listarFacturas({ estado = 'pendiente', fk_cliente = null, ubicaci
      LEFT JOIN pagos_ventas pv ON pv.fk_venta = v.id_venta
      ${where}
      GROUP BY f.id_factura, f.numero_factura, f.fk_venta, f.fecha_emision, f.total_base, f.estado_fact,
-              v.numero_venta, v.fk_cliente, v.fk_ubicacion_origen, v.moneda_base, v.tipo_pago, v.estado_venta,
+              v.numero_venta, v.fk_cliente, v.fk_ubicacion_origen, v.moneda_base, v.moneda_pactada, v.tasa_pactada, v.tipo_pago, v.estado_venta,
               c.nombre, c.apellidos, c.numero_documento, c.telefono, ub.nombre
      ORDER BY f.fecha_emision ASC, f.id_factura ASC`,
     params
@@ -76,6 +78,8 @@ async function obtenerFacturaPorId(idFactura, { bloquear = false, client = null 
        v.fk_cliente,
        v.fk_ubicacion_origen,
        v.moneda_base,
+       COALESCE(v.moneda_pactada, 'USD') AS moneda_pactada,
+       COALESCE(v.tasa_pactada, 1)::numeric(12,4) AS tasa_pactada,
        v.tipo_pago,
        v.estado_venta,
        c.nombre || ' ' || c.apellidos AS cliente_nombre,

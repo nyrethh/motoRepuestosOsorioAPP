@@ -42,6 +42,16 @@ globalThis.VistaVentas = (function () {
       return `<small>≈ ${money(ErpMoneda.desdeBase(montoUsd, 'COP', tasaCopRef), 'COP')}</small>`;
     };
 
+    const subMonedaVenta = (v, montoUsd) => {
+      if (!(Number(montoUsd) > 0)) return '';
+      const monP = v.moneda_pactada || 'USD';
+      const tasaP = Number(v.tasa_pactada || 0);
+      if (monP !== 'USD' && tasaP > 0) {
+        return `<small>${money(ErpMoneda.desdeBase(montoUsd, monP, tasaP), monP)} · Tasa ${formatearNumeroInput(tasaP)}</small>`;
+      }
+      return subCop(montoUsd);
+    };
+
     const selUbi = $('#filtro-ventas-ubi', main);
     if (selUbi) {
       if (ubicFijaFiltro) {
@@ -75,8 +85,8 @@ globalThis.VistaVentas = (function () {
             <td data-label="Pago">
               <span class="${v.tipo_pago === 'credito' ? 'badge warn' : 'badge'}">${v.tipo_pago === 'credito' ? 'Crédito' : 'Contado'}</span>
             </td>
-            <td data-label="Total"><strong>${money(v.total_base, v.moneda_base)}</strong>${subCop(v.total_base)}</td>
-            <td data-label="Saldo">${Number(v.saldo_base) > 0 ? `<span class="badge-warn">${money(v.saldo_base, v.moneda_base)}</span>${subCop(v.saldo_base)}` : money(v.saldo_base, v.moneda_base)}</td>
+            <td data-label="Total"><strong>${money(v.total_base, v.moneda_base)}</strong>${subMonedaVenta(v, v.total_base)}</td>
+            <td data-label="Saldo">${Number(v.saldo_base) > 0 ? `<span class="badge-warn">${money(v.saldo_base, v.moneda_base)}</span>${subMonedaVenta(v, v.saldo_base)}` : money(v.saldo_base, v.moneda_base)}</td>
             <td data-label="Estado"><span class="${v.estado_venta === 'completada' ? 'badge-ok' : 'badge-err'}">${esc(v.estado_venta)}</span></td>
             <td data-label="Acciones" class="row-actions">
               <div class="icon-action-group">

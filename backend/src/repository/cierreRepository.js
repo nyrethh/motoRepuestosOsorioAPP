@@ -93,6 +93,8 @@ async function obtenerResumenDia({ fecha, ubicacion = null }) {
        f.numero_factura,
        v.fecha,
        v.moneda_base,
+       COALESCE(v.moneda_pactada, 'USD') AS moneda_pactada,
+       COALESCE(v.tasa_pactada, 1)::numeric(12,4) AS tasa_pactada,
        v.total_base::numeric(12,2) AS total_base,
        v.fk_ubicacion_origen,
        ub.nombre AS ubicacion_nombre,

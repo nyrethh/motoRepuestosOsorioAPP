@@ -1,21 +1,28 @@
 /* Modal reutilizable para registro de abonos/pagos multimoneda (CxC y CxP) — Base USD */
 globalThis.ModalPagoMulti = (function () {
-  async function abrir({ tipo, idObjetivo, titulo, saldoBase }) {
+  async function abrir({ tipo, idObjetivo, titulo, saldoBase, monedaPactada = 'USD', tasaPactada = 1 }) {
     const tasasRes = await ErpApi.get(tipo === 'cxc' ? '/cxc/ultima-tasa' : '/cxp/ultima-tasa').catch(() => ({
       data: {}
     }));
     const ultimasTasas = tasasRes.data || {};
+    const monInicial = String(monedaPactada || 'USD').toUpperCase();
+    const tasaInicial = monInicial === 'USD' ? 1 : Number(tasaPactada || 0) > 0 ? Number(tasaPactada) : Number(ErpMoneda.tasaSugerida(monInicial, ultimasTasas) || 0);
+    const notaPactadaHtml =
+      monInicial !== 'USD' && Number(tasaPactada) > 0
+        ? `<p class="caption" style="margin-top:-6px">Deuda pactada originalmente en <strong>${esc(monInicial)}</strong> (Tasa ${formatearNumeroInput(Number(tasaPactada))}). Puedes mantener esta tasa o modificarla.</p>`
+        : '';
 
     openModal(
       `
       <h2>${esc(titulo)}</h2>
       <p id="pm-saldo-sub">Saldo pendiente actual: <strong>${money(saldoBase, 'USD')}</strong></p>
+      ${notaPactadaHtml}
 
       <form id="form-pago-multi" class="modal-form">
         <div class="form-grid">
           <label>Moneda del pago
             <select name="moneda" id="pm-moneda">
-              ${ErpMoneda.opcionesMonedaHtml('USD')}
+              ${ErpMoneda.opcionesMonedaHtml(monInicial)}
             </select>
           </label>
           <label>Método de pago
@@ -26,8 +33,8 @@ globalThis.ModalPagoMulti = (function () {
         </div>
 
         <div class="form-grid">
-          <label id="pm-tasa-wrap" hidden>Unidades por 1 USD
-            <input type="text" name="tasa_cambio" id="pm-tasa" value="1" inputmode="decimal" autocomplete="off">
+          <label id="pm-tasa-wrap" ${monInicial === 'USD' ? 'hidden' : ''}>Unidades por 1 USD
+            <input type="text" name="tasa_cambio" id="pm-tasa" value="${monInicial === 'USD' ? '1' : tasaInicial > 0 ? formatearNumeroInput(tasaInicial) : ''}" inputmode="decimal" autocomplete="off">
           </label>
           <div>
             <div class="field-header-row" style="margin-bottom:6px">
@@ -122,7 +129,10 @@ globalThis.ModalPagoMulti = (function () {
 
     selMoneda.onchange = () => {
       const m = selMoneda.value;
-      const sug = ErpMoneda.tasaSugerida(m, ultimasTasas);
+      const sug =
+        m === monInicial && Number(tasaPactada) > 0
+          ? Number(tasaPactada)
+          : ErpMoneda.tasaSugerida(m, ultimasTasas);
       inpTasa.value = m === 'USD' ? '1' : sug ? formatearNumeroInput(sug) : '';
       inpMonto.value = '';
       actualizarEquiv();

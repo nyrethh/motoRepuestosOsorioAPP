@@ -39,6 +39,8 @@ async function listarCompras({ estado = 'pendiente', fk_proveedor = null, ubicac
        c.fk_proveedor,
        c.fk_ubicacion_destino,
        c.total_base,
+       COALESCE(c.moneda_pactada, 'USD') AS moneda_pactada,
+       COALESCE(c.tasa_pactada, 1)::numeric(12,4) AS tasa_pactada,
        c.tipo_pago,
        c.estado_compra,
        pr.nombre_o_empresa AS proveedor_nombre,
@@ -54,13 +56,13 @@ async function listarCompras({ estado = 'pendiente', fk_proveedor = null, ubicac
          ELSE 'pendiente'
        END AS estado_cuenta,
        COUNT(pc.id_pago_compra)::int AS cantidad_pagos
-     FROM compras_listado() c
+     FROM compras c
      JOIN proveedores pr ON pr.id_proveedor = c.fk_proveedor
      JOIN ubicaciones ub ON ub.id_ubicacion = c.fk_ubicacion_destino
      LEFT JOIN pagos_compras pc ON pc.fk_compra = c.id_compra
      ${where}
      GROUP BY c.id_compra, c.numero_compra, c.fecha, c.fk_proveedor, c.fk_ubicacion_destino,
-              c.total_base, c.tipo_pago, c.estado_compra,
+              c.total_base, c.moneda_pactada, c.tasa_pactada, c.tipo_pago, c.estado_compra,
               pr.nombre_o_empresa, pr.numero_documento, pr.telefono, ub.nombre
      ${filtroEstadoCuenta}
      ORDER BY c.fecha ASC, c.id_compra ASC`,
